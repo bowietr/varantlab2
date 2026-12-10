@@ -1,0 +1,1766 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VarantLab BIST 30 — Hedef/Risk &amp; 30 Dk Yenilemeli Varant Analizi</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Eğitim & Yasal Uyarı Bandı -->
+  <div class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-xs text-amber-900">
+    <strong>Eğitim Amaçlıdır — Yatırım Tavsiyesi Değildir:</strong> Bu uygulamadaki varantlar Borsa İstanbul (BIST) kotasyonlu gerçek varant kontratlarıdır (BNP Paribas Markets); sinyaller ve simülasyonlar ise eğitim amaçlıdır ve yatırım tavsiyesi içermez.
+  </div>
+
+  <!-- Üst Navigasyon -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="layers" class="w-5 h-5 text-emerald-400"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-none">VarantLab</h1>
+          <p class="text-xs text-slate-500 mt-0.5">BIST 30 Gerçek Varant Analizi • +%5–10 Hedef / -%2 Stop (Eğitim)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" id="toggleGuideBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition">
+          <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+          <span>Varant Nedir?</span>
+        </button>
+
+        <!-- 30 Dk Otomatik Yenileme & Sunucu Bağlantısı -->
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
+          <span id="serverDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <button type="button" id="serverConfigBtn" title="Sunucu Adresini Ayarla" class="font-semibold underline decoration-dotted hover:text-emerald-700">Sunucu: Yerel</button>
+          <span class="text-emerald-300">|</span>
+          <span>Yenileme: <strong id="refreshCountdown" class="tabular-nums">30:00</strong></span>
+          <button type="button" id="manualRefreshBtn" title="Şimdi Yenile" class="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">Yenile</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <label for="sectorFilter" class="sr-only">Sektör Filtresi</label>
+          <select id="sectorFilter" class="bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none">
+            <option value="ALL">Tüm BIST 30 + Endeks</option>
+            <option value="Endeks">BIST 30 Endeksi (XU030)</option>
+            <option value="Bankacılık">Bankacılık</option>
+            <option value="Havacılık">Havacılık &amp; Ulaştırma</option>
+            <option value="Holding & Sanayi">Holding &amp; Sanayi</option>
+            <option value="Enerji & Kimya">Enerji, Petrokimya &amp; Çelik</option>
+            <option value="Otomotiv">Otomotiv</option>
+            <option value="Perakende & Gıda">Perakende &amp; Gıda</option>
+            <option value="Telekom & GYO">Telekom &amp; İnşaat/GYO</option>
+            <option value="Madencilik & Metal">Madencilik &amp; Metal</option>
+          </select>
+        </div>
+
+        <button type="button" id="openImportModalBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition shadow-sm">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Özel Varant Ekle</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Açılır Eğitim Rehberi -->
+  <section id="guidePanel" class="hidden bg-slate-900 text-slate-100 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+      <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+        <div class="font-bold text-emerald-400 mb-1">1. ALIM (Call) Varantı Nedir?</div>
+        <p class="text-slate-300 leading-relaxed">Dayanak hissenin (ör. THYAO) <strong>yükseleceğini</strong> düşünüyorsan kullanılır. Hisse yükseldikçe varantın değeri katlanarak artar.</p>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+        <div class="font-bold text-rose-400 mb-1">2. SATIM (Put) Varantı Nedir?</div>
+        <p class="text-slate-300 leading-relaxed">Dayanak hissenin <strong>düşeceğini</strong> düşünüyorsan kullanılır. Hisse düştükçe bu varantın fiyatı yükselir.</p>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+        <div class="font-bold text-blue-400 mb-1">3. Kaldıraç Ne Demek?</div>
+        <p class="text-slate-300 leading-relaxed">Örneğin <strong>5x kaldıraç</strong> varsa, hisse %1 hareket ettiğinde varant yaklaşık <strong>%5</strong> hareket eder. Hem kazancı hem kaybı büyütür.</p>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+        <div class="font-bold text-amber-400 mb-1">4. Zaman Erimesi (Vade) Nedir?</div>
+        <p class="text-slate-300 leading-relaxed">Her varantın bir son kullanma tarihi vardır. Hisse yerinde saysa bile vade yaklaştıkça varantın değeri her gün biraz erir.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ana İçerik -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Sol Panel: Varant Listesi -->
+    <aside class="lg:col-span-4 xl:col-span-4 flex flex-col gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="p-4 border-b border-slate-100 space-y-3">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Varant veya hisse ara (ör. THYAO, GARAN)..."
+              class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-400 transition"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button type="button" data-type="ALL" class="type-btn px-2.5 py-1 rounded-full font-medium bg-slate-900 text-white transition">Tümü</button>
+            <button type="button" data-type="CALL" class="type-btn px-2.5 py-1 rounded-full font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Alım (Yükseliş)</button>
+            <button type="button" data-type="PUT" class="type-btn px-2.5 py-1 rounded-full font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Satım (Düşüş)</button>
+            <button type="button" data-type="TARGET" class="type-btn px-2.5 py-1 rounded-full font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">+%5-10 / -%2 Uygun</button>
+            <button type="button" data-type="SIGNAL" class="type-btn px-2.5 py-1 rounded-full font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Uygun Sinyaller</button>
+            <button type="button" data-type="WATCHLIST" class="type-btn px-2.5 py-1 rounded-full font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Favoriler</button>
+          </div>
+
+          <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+            <span id="warrantCountLabel">24 varant senaryosu</span>
+            <div class="flex items-center gap-1.5">
+              <label for="sortSelect" class="sr-only">Sıralama</label>
+              <select id="sortSelect" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-700 focus:outline-none">
+                <option value="default">Varsayılan Sıra</option>
+                <option value="score_desc">Eğitim Puanı (Yüksek → Düşük)</option>
+                <option value="lev_desc">Kaldıraç (Yüksek → Düşük)</option>
+                <option value="days_desc">Vade Süresi (Uzun → Kısa)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="warrantListContainer" class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto scrollbar-thin">
+          <!-- JS tarafından doldurulur -->
+        </div>
+      </div>
+
+      <!-- Kişisel Eğitim Notları -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="notebook-pen" class="w-4 h-4 text-slate-500"></i>
+            <span>Eğitim Notum (<span id="noteCodeLabel">THYIA</span>)</span>
+          </h2>
+          <span id="noteSavedBadge" class="text-[11px] text-emerald-600 font-medium opacity-0 transition-opacity">Kaydedildi</span>
+        </div>
+        <textarea
+          id="warrantNoteInput"
+          rows="3"
+          placeholder="Bu varant senaryosu hakkında kendi gözlemlerini not al..."
+          class="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-400 resize-none"
+        ></textarea>
+      </div>
+    </aside>
+
+    <!-- Sağ Panel: Varant Analiz Çalışma Alanı -->
+    <section class="lg:col-span-8 xl:col-span-8 flex flex-col gap-5">
+      <!-- Seçili Varant Başlık Kartı -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="detailCode" class="text-2xl font-bold tracking-tight text-slate-900">THYIA</span>
+              <span id="detailTypeBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-md bg-emerald-100 text-emerald-800">ALIM (Call)</span>
+              <span id="detailUnderlyingBadge" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 text-slate-700">Dayanak: THYAO</span>
+              <button type="button" id="detailWatchlistBtn" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium border border-slate-200 hover:bg-slate-50 transition">
+                <i data-lucide="star" class="w-3.5 h-3.5"></i>
+                <span id="detailWatchlistText">Favoride</span>
+              </button>
+            </div>
+            <p id="detailDesc" class="text-sm text-slate-600 mt-1">Turk Hava Yollari AO — Yükseliş Yönlü Örnek Varant</p>
+            <p id="detailMeta" class="text-xs text-slate-400 mt-0.5">Gerçek BIST varantı • İhraççı: BNP Paribas</p>
+          </div>
+
+          <div class="text-left sm:text-right">
+            <div class="text-xs text-slate-500">Varant Fiyatı (Satış)</div>
+            <div id="detailWarrantPrice" class="text-3xl font-bold tabular-nums text-slate-900">2,45 ₺</div>
+            <div id="detailStockPriceBadge" class="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 tabular-nums">
+              Hisse: 314,00 ₺
+            </div>
+          </div>
+        </div>
+
+        <!-- Temel Varant Bilgileri -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-slate-100 text-xs">
+          <div>
+            <span class="text-slate-500 block">Hedef (Kullanım) Fiyatı</span>
+            <span id="detailStrike" class="font-semibold text-slate-900 tabular-nums mt-0.5 block">320,00 ₺</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Hedefe Uzaklık</span>
+            <span id="detailMoneyness" class="font-semibold text-slate-900 tabular-nums mt-0.5 block">Sınırda (%1.9 uzakta)</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Kaldıraç Gücü</span>
+            <span id="detailLeverage" class="font-semibold text-slate-900 tabular-nums mt-0.5 block">5.2x</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Vadeye Kalan Süre</span>
+            <span id="detailDaysLeft" class="font-semibold text-slate-900 tabular-nums mt-0.5 block">45 Gün</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Görünüm Sekmeleri -->
+      <div class="flex items-center gap-2 border-b border-slate-200 pb-1 flex-wrap">
+        <button type="button" data-tab="overview" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white transition">
+          Eğitim Analizi &amp; Grafik
+        </button>
+        <button type="button" data-tab="compare" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200/60 transition">
+          Alım vs Satım Karşılaştır
+        </button>
+        <button type="button" data-tab="simulator" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200/60 transition">
+          Kaldıraç &amp; Erime Simülatörü
+        </button>
+      </div>
+
+      <!-- SEKMELER -->
+      <!-- Sekme 1: Eğitim Analizi & Grafik -->
+      <div id="tab-overview" class="space-y-5">
+        <!-- Tek Bakışta Eğitim Önerisi / Durum Kutusu -->
+        <div class="rounded-2xl border p-4 sm:p-5 bg-slate-900 text-white shadow-sm space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Eğitim Amaçlı Senaryo Değerlendirmesi (Tavsiye Değildir)</span>
+            <span id="plainSignalBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-slate-900">İzle / Bekle</span>
+          </div>
+          <p id="plainSummaryText" class="text-sm text-slate-100 leading-relaxed">
+            Yükleniyor...
+          </p>
+          <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span id="lastSyncLabel">Son Güncelleme: 11 Ara 2026 • BIST 30 Veri Seti</span>
+            <span>Otomatik Yenileme: Her 30 dakikada bir</span>
+          </div>
+        </div>
+
+        <!-- Günlük Hedef (+%5–10) & Zarar Durdur (-%2) Eğitim Planı -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Günlük Hedef &amp; Zarar Durdur Planı (Eğitim)</h3>
+              <p class="text-[11px] text-slate-500">Hedef: <strong>+%5 ile +%10</strong> arası getiri • Maksimum göze alınan kayıp: <strong>-%2</strong></p>
+            </div>
+            <span id="targetFitBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Uyumlu</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80">
+              <span class="text-emerald-800 font-medium block">Kâr Al Hedefi (+%5 / +%10)</span>
+              <div id="tpPricesOut" class="text-base font-bold text-emerald-700 tabular-nums mt-0.5">—</div>
+              <span id="tpStockMoveOut" class="text-[11px] text-emerald-700/90 block mt-0.5">—</span>
+            </div>
+            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200/80">
+              <span class="text-rose-800 font-medium block">Hisse &amp; Varant Stop (-%2)</span>
+              <div id="slPriceOut" class="text-base font-bold text-rose-700 tabular-nums mt-0.5">—</div>
+              <span id="slStockMoveOut" class="text-[11px] text-rose-700/90 block mt-0.5">—</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-slate-700 font-medium block">Kademe + Komisyon Maliyeti</span>
+              <div id="spreadOut" class="text-base font-bold text-slate-900 tabular-nums mt-0.5">—</div>
+              <span id="spreadWarnOut" class="text-[11px] text-slate-600 block mt-0.5">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Sadeleştirilmiş Bilgi Kartı -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <span class="text-xs font-medium text-slate-500">Dayanak Yönü &amp; Alıcı Gücü</span>
+            <div id="kpiTrend" class="text-lg font-bold text-slate-900 mt-1">Dengeli</div>
+            <span id="kpiTrendDesc" class="text-[11px] text-slate-500 block mt-0.5">Son 1 ay: +%0.1 • RSI: 50</span>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <span class="text-xs font-medium text-slate-500">Kaldıraç &amp; Zaman Erimesi</span>
+            <div id="kpiLev" class="text-lg font-bold text-blue-700 mt-1">5.2x Hızlı</div>
+            <span id="kpiDecayDesc" class="text-[11px] text-slate-500 block mt-0.5">20 gün kaldı • günlük ~%2.4 erime</span>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <span class="text-xs font-medium text-slate-500">Eğitim Uyum Puanı</span>
+            <div id="kpiFit" class="text-lg font-bold text-slate-900 mt-1">86 / 100 Puan</div>
+            <span id="kpiFitDesc" class="text-[11px] text-slate-500 block mt-0.5">Yön, vade ve makas dengesi</span>
+          </div>
+        </div>
+
+        <!-- Ana Grafik: Dayanak Hisse + Hedef (Kullanım) Fiyatı -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Dayanak Hisse Fiyatı ve Varant Hedefi</h3>
+              <p class="text-[11px] text-slate-500">Kırmızı kesikli çizgi varantın hedef (kullanım) fiyatını, siyah çizgi ise hissenin gerçek fiyatını gösterir.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" id="toggleSma10" class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 text-xs font-medium transition">10 Günlük Ort.</button>
+              <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
+                <button type="button" data-tf="7" class="tf-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">Son 7G</button>
+                <button type="button" data-tf="15" class="tf-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">Son 15G</button>
+                <button type="button" data-tf="ALL" class="tf-btn px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition">1 Ay</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative h-72 w-full">
+            <canvas id="priceChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Alt Grafik: Alıcı Gücü (RSI) veya Hisse Hareketine Göre Tahmini Varant Tepkisi -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
+              <button type="button" data-sub="payoff" class="sub-btn px-3 py-1 rounded-md bg-white text-slate-900 shadow-sm transition">Hisse % Değişirse Varant Ne Olur?</button>
+              <button type="button" data-sub="rsi" class="sub-btn px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">Alıcı / Satıcı Gücü (RSI)</button>
+            </div>
+            <span id="subChartHint" class="text-xs text-slate-500">Kaldıraç nedeniyle varantın % değişimi hisseden çok daha büyüktür</span>
+          </div>
+          <div class="relative h-48 w-full">
+            <canvas id="subChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sekme 2: Alım vs Satım Karşılaştır -->
+      <div id="tab-compare" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Varantları Yan Yana Karşılaştır</h3>
+            <p class="text-xs text-slate-500 mt-0.5">En fazla 4 varant seçerek hisse %10 düşse veya %10 çıksa hangisinin nasıl tepki vereceğini gör.</p>
+          </div>
+
+          <div id="compareChips" class="flex flex-wrap gap-1.5">
+            <!-- JS ile doldurulur -->
+          </div>
+
+          <div class="relative h-72 w-full">
+            <canvas id="compareChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100">
+            <h3 class="text-sm font-semibold text-slate-900">Özet Karşılaştırma Tablosu</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">Varant</th>
+                  <th class="px-4 py-3 font-semibold">Yön</th>
+                  <th class="px-4 py-3 font-semibold">Dayanak</th>
+                  <th class="px-4 py-3 font-semibold">Fiyat</th>
+                  <th class="px-4 py-3 font-semibold">Kaldıraç</th>
+                  <th class="px-4 py-3 font-semibold">Vade</th>
+                  <th class="px-4 py-3 font-semibold">Eğitim Durumu</th>
+                </tr>
+              </thead>
+              <tbody id="compareTableBody" class="divide-y divide-slate-100 tabular-nums">
+                <!-- JS ile doldurulur -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sekme 3: Kaldıraç & Zaman Erimesi Simülatörü -->
+      <div id="tab-simulator" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Kaldıraç &amp; Zaman Erimesi (Teta) Simülatörü</h3>
+            <p class="text-xs text-slate-500 mt-0.5"><span id="simCodeLabel" class="font-semibold text-slate-800">THYIA</span> varantında hissenin yönü ve beklediğin gün sayısının paranı nasıl etkilediğini test et (eğitim amaçlıdır).</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="simCapital" class="block text-xs font-medium text-slate-700 mb-1">Koyacağın Para (₺)</label>
+              <input id="simCapital" type="number" min="100" step="500" value="10000" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/15" />
+            </div>
+            <div>
+              <label for="simStockMove" class="block text-xs font-medium text-slate-700 mb-1">Dayanak Hisse Kaç % Değişir? (<span id="simMoveLabel" class="font-bold">+5%</span>)</label>
+              <input id="simStockMove" type="range" min="-15" max="15" step="1" value="5" class="w-full mt-2 accent-slate-900" />
+            </div>
+            <div>
+              <label for="simWaitDays" class="block text-xs font-medium text-slate-700 mb-1">Kaç Gün Elde Tutacaksın? (<span id="simDaysLabel" class="font-bold">5 gün</span>)</label>
+              <input id="simWaitDays" type="range" min="0" max="30" step="1" value="5" class="w-full mt-2 accent-slate-900" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+              <span class="text-xs text-slate-500">Alacağın Varant Adedi</span>
+              <div id="simUnitsOut" class="text-lg font-bold text-slate-900 tabular-nums mt-1">4.081 adet</div>
+            </div>
+            <div class="p-4 rounded-xl bg-blue-50 border border-blue-200/70">
+              <span class="text-xs text-blue-700">Kaldıraç Etkisi</span>
+              <div id="simLevEffectOut" class="text-lg font-bold text-blue-700 tabular-nums mt-1">+2.600 ₺</div>
+              <span id="simLevPctOut" class="text-[11px] text-blue-600 tabular-nums">Hisse hareketinden</span>
+            </div>
+            <div class="p-4 rounded-xl bg-amber-50 border border-amber-200/70">
+              <span class="text-xs text-amber-700">Zaman Erimesi (Teta)</span>
+              <div id="simDecayOut" class="text-lg font-bold text-amber-700 tabular-nums mt-1">-600 ₺</div>
+              <span id="simDecayDescOut" class="text-[11px] text-amber-600 tabular-nums">5 gün bekleme maliyeti</span>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-900 text-white">
+              <span class="text-xs text-slate-300">Tahmini Net Sonuç</span>
+              <div id="simNetOut" class="text-lg font-bold tabular-nums mt-1 text-emerald-400">12.000 ₺ (+%20)</div>
+              <span id="simNetNote" class="text-[11px] text-slate-300">Eğitim simülasyonu</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Özel Varant Ekleme Modalı -->
+  <div id="importModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Özel Varant Senaryosu Ekle</h3>
+        <button type="button" id="closeImportModalBtn" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="impCode" class="block text-xs font-medium text-slate-700 mb-1">Varant Kodu (ör. EDBKL.V)</label>
+          <input id="impCode" type="text" placeholder="EDBKL.V" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none" />
+        </div>
+        <div>
+          <label for="impStock" class="block text-xs font-medium text-slate-700 mb-1">Dayanak BIST Hissesi</label>
+          <select id="impStock" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none">
+            <!-- JS ile doldurulur -->
+          </select>
+        </div>
+        <div>
+          <label for="impType" class="block text-xs font-medium text-slate-700 mb-1">Varant Yönü</label>
+          <select id="impType" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none">
+            <option value="CALL">ALIM (Call — Yükseliş)</option>
+            <option value="PUT">SATIM (Put — Düşüş)</option>
+          </select>
+        </div>
+        <div>
+          <label for="impStrike" class="block text-xs font-medium text-slate-700 mb-1">Hedef (Kullanım) Fiyatı (₺)</label>
+          <input id="impStrike" type="number" step="0.5" value="32" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none" />
+        </div>
+        <div>
+          <label for="impLev" class="block text-xs font-medium text-slate-700 mb-1">Kaldıraç (x)</label>
+          <input id="impLev" type="number" min="1.5" max="15" step="0.5" value="5.0" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none" />
+        </div>
+        <div>
+          <label for="impDays" class="block text-xs font-medium text-slate-700 mb-1">Vadeye Kalan Gün</label>
+          <input id="impDays" type="number" min="5" max="180" step="1" value="45" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="cancelImportBtn" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">İptal</button>
+        <button type="button" id="confirmImportBtn" class="px-4 py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition">Ekle ve Analiz Et</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Bildirimi -->
+  <!-- Sunucu Bağlantı Modalı -->
+  <div id="serverModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Canlı Veri Sunucusu Ayarı</h3>
+        <button type="button" id="closeServerModalBtn" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Bilgisayarınızda veya sunucunuzda <code class="px-1 py-0.5 bg-slate-100 rounded text-slate-800">python3 varant_server.py</code> komutunu çalıştırdıktan sonra aşağıdaki adresi kaydedin. Sunucu BIST 30 ve XU030 verilerini 30 dakikada bir günceller.
+      </p>
+      <div>
+        <label for="serverUrlInput" class="block text-[11px] font-semibold text-slate-700 mb-1">Sunucu Adresi</label>
+        <input id="serverUrlInput" type="url" placeholder="http://localhost:8000" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="resetServerBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100">Varsayılana Dön</button>
+        <button type="button" id="saveServerBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Kaydet ve Bağlan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg">
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    // Gerçek BIST 30 Dayanak Hisse Verileri (10 Aralık 2026 kapanışları itibarıyla)
+    const UNDERLYINGS = {
+      XU030: {
+        name: "BIST 30 Endeksi", sector: "Endeks", price: 13652.88,
+        series: [
+          { d: "10 Kas", v: 14607.56 }, { d: "11 Kas", v: 14644.23 }, { d: "12 Kas", v: 14815.37 }, { d: "13 Kas", v: 14844.74 },
+          { d: "16 Kas", v: 14841.53 }, { d: "17 Kas", v: 14614.92 }, { d: "18 Kas", v: 14412.79 }, { d: "19 Kas", v: 14300.01 },
+          { d: "20 Kas", v: 13957.13 }, { d: "23 Kas", v: 13938.30 }, { d: "24 Kas", v: 13762.06 }, { d: "25 Kas", v: 13364.00 },
+          { d: "26 Kas", v: 13453.63 }, { d: "27 Kas", v: 13763.83 }, { d: "30 Kas", v: 13763.81 }, { d: "01 Ara", v: 13983.85 },
+          { d: "02 Ara", v: 13960.45 }, { d: "03 Ara", v: 13665.19 }, { d: "04 Ara", v: 13719.64 }, { d: "07 Ara", v: 13446.83 },
+          { d: "08 Ara", v: 13414.95 }, { d: "09 Ara", v: 13626.32 }, { d: "10 Ara", v: 13652.88 }
+        ]
+      },
+      THYAO: {
+        name: "Türk Hava Yolları AO", sector: "Havacılık", price: 314.0,
+        series: [
+          { d: "10 Kas", v: 313.75 }, { d: "11 Kas", v: 314.75 }, { d: "12 Kas", v: 319.0 }, { d: "13 Kas", v: 320.25 },
+          { d: "16 Kas", v: 323.5 }, { d: "17 Kas", v: 322.25 }, { d: "18 Kas", v: 323.75 }, { d: "19 Kas", v: 328.25 },
+          { d: "20 Kas", v: 329.0 }, { d: "23 Kas", v: 321.0 }, { d: "24 Kas", v: 320.5 }, { d: "25 Kas", v: 311.5 },
+          { d: "26 Kas", v: 309.75 }, { d: "27 Kas", v: 314.0 }, { d: "30 Kas", v: 315.5 }, { d: "01 Ara", v: 319.25 },
+          { d: "02 Ara", v: 317.25 }, { d: "03 Ara", v: 319.0 }, { d: "04 Ara", v: 317.25 }, { d: "07 Ara", v: 310.5 },
+          { d: "08 Ara", v: 309.75 }, { d: "09 Ara", v: 309.5 }, { d: "10 Ara", v: 314.0 }
+        ]
+      },
+      ASELS: {
+        name: "Aselsan Elektronik AS", sector: "Holding & Sanayi", price: 350.0,
+        series: [
+          { d: "10 Kas", v: 337.0 }, { d: "11 Kas", v: 343.25 }, { d: "12 Kas", v: 344.75 }, { d: "13 Kas", v: 345.5 },
+          { d: "16 Kas", v: 353.0 }, { d: "17 Kas", v: 341.5 }, { d: "18 Kas", v: 343.75 }, { d: "19 Kas", v: 337.0 },
+          { d: "20 Kas", v: 327.0 }, { d: "23 Kas", v: 325.5 }, { d: "24 Kas", v: 322.5 }, { d: "25 Kas", v: 313.75 },
+          { d: "26 Kas", v: 315.0 }, { d: "27 Kas", v: 332.0 }, { d: "30 Kas", v: 330.5 }, { d: "01 Ara", v: 337.5 },
+          { d: "02 Ara", v: 333.75 }, { d: "03 Ara", v: 329.25 }, { d: "04 Ara", v: 335.75 }, { d: "07 Ara", v: 333.75 },
+          { d: "08 Ara", v: 331.75 }, { d: "09 Ara", v: 350.0 }, { d: "10 Ara", v: 350.0 }
+        ]
+      },
+      TUPRS: {
+        name: "Tüpraş Petrol Rafinerileri", sector: "Enerji & Kimya", price: 332.25,
+        series: [
+          { d: "10 Kas", v: 331.25 }, { d: "11 Kas", v: 348.5 }, { d: "12 Kas", v: 357.0 }, { d: "13 Kas", v: 359.0 },
+          { d: "16 Kas", v: 356.0 }, { d: "17 Kas", v: 345.25 }, { d: "18 Kas", v: 345.75 }, { d: "19 Kas", v: 334.75 },
+          { d: "20 Kas", v: 322.75 }, { d: "23 Kas", v: 324.0 }, { d: "24 Kas", v: 320.0 }, { d: "25 Kas", v: 318.0 },
+          { d: "26 Kas", v: 323.25 }, { d: "27 Kas", v: 330.0 }, { d: "30 Kas", v: 332.0 }, { d: "01 Ara", v: 346.75 },
+          { d: "02 Ara", v: 352.25 }, { d: "03 Ara", v: 326.5 }, { d: "04 Ara", v: 334.75 }, { d: "07 Ara", v: 332.5 },
+          { d: "08 Ara", v: 330.0 }, { d: "09 Ara", v: 338.25 }, { d: "10 Ara", v: 332.25 }
+        ]
+      },
+      TOASO: {
+        name: "Tofaş Otomobil Fabrikası", sector: "Otomotiv", price: 276.0,
+        series: [
+          { d: "10 Kas", v: 240.8 }, { d: "11 Kas", v: 232.5 }, { d: "12 Kas", v: 238.0 }, { d: "13 Kas", v: 243.0 },
+          { d: "16 Kas", v: 246.0 }, { d: "17 Kas", v: 245.4 }, { d: "18 Kas", v: 241.7 }, { d: "19 Kas", v: 249.3 },
+          { d: "20 Kas", v: 246.5 }, { d: "23 Kas", v: 251.75 }, { d: "24 Kas", v: 248.4 }, { d: "25 Kas", v: 232.8 },
+          { d: "26 Kas", v: 244.8 }, { d: "27 Kas", v: 255.25 }, { d: "30 Kas", v: 252.5 }, { d: "01 Ara", v: 255.5 },
+          { d: "02 Ara", v: 248.0 }, { d: "03 Ara", v: 241.7 }, { d: "04 Ara", v: 248.9 }, { d: "07 Ara", v: 247.4 },
+          { d: "08 Ara", v: 252.0 }, { d: "09 Ara", v: 255.25 }, { d: "10 Ara", v: 276.0 }
+        ]
+      },
+      GARAN: {
+        name: "Garanti BBVA", sector: "Bankacılık", price: 137.3,
+        series: [
+          { d: "10 Kas", v: 155.4 }, { d: "11 Kas", v: 154.8 }, { d: "12 Kas", v: 152.6 }, { d: "13 Kas", v: 150.3 },
+          { d: "16 Kas", v: 150.1 }, { d: "17 Kas", v: 148.7 }, { d: "18 Kas", v: 145.7 }, { d: "19 Kas", v: 146.4 },
+          { d: "20 Kas", v: 144.2 }, { d: "23 Kas", v: 145.7 }, { d: "24 Kas", v: 143.3 }, { d: "25 Kas", v: 137.9 },
+          { d: "26 Kas", v: 140.1 }, { d: "27 Kas", v: 138.1 }, { d: "30 Kas", v: 140.2 }, { d: "01 Ara", v: 140.8 },
+          { d: "02 Ara", v: 143.0 }, { d: "03 Ara", v: 140.0 }, { d: "04 Ara", v: 139.5 }, { d: "07 Ara", v: 137.1 },
+          { d: "08 Ara", v: 136.9 }, { d: "09 Ara", v: 136.3 }, { d: "10 Ara", v: 137.3 }
+        ]
+      },
+      AKBNK: {
+        name: "Akbank TAS", sector: "Bankacılık", price: 56.25,
+        series: [
+          { d: "10 Kas", v: 70.7 }, { d: "11 Kas", v: 70.8 }, { d: "12 Kas", v: 70.1 }, { d: "13 Kas", v: 69.95 },
+          { d: "16 Kas", v: 69.9 }, { d: "17 Kas", v: 69.05 }, { d: "18 Kas", v: 67.1 }, { d: "19 Kas", v: 66.85 },
+          { d: "20 Kas", v: 65.15 }, { d: "23 Kas", v: 65.2 }, { d: "24 Kas", v: 63.95 }, { d: "25 Kas", v: 60.65 },
+          { d: "26 Kas", v: 60.65 }, { d: "27 Kas", v: 59.95 }, { d: "30 Kas", v: 59.45 }, { d: "01 Ara", v: 59.6 },
+          { d: "02 Ara", v: 60.7 }, { d: "03 Ara", v: 59.2 }, { d: "04 Ara", v: 57.95 }, { d: "07 Ara", v: 56.35 },
+          { d: "08 Ara", v: 55.8 }, { d: "09 Ara", v: 56.25 }, { d: "10 Ara", v: 56.25 }
+        ]
+      },
+      KCHOL: {
+        name: "Koç Holding AS", sector: "Holding & Sanayi", price: 183.2,
+        series: [
+          { d: "10 Kas", v: 206.0 }, { d: "11 Kas", v: 204.0 }, { d: "12 Kas", v: 208.2 }, { d: "13 Kas", v: 207.5 },
+          { d: "16 Kas", v: 205.5 }, { d: "17 Kas", v: 202.0 }, { d: "18 Kas", v: 195.4 }, { d: "19 Kas", v: 193.7 },
+          { d: "20 Kas", v: 187.2 }, { d: "23 Kas", v: 190.9 }, { d: "24 Kas", v: 188.1 }, { d: "25 Kas", v: 182.6 },
+          { d: "26 Kas", v: 186.0 }, { d: "27 Kas", v: 189.4 }, { d: "30 Kas", v: 191.0 }, { d: "01 Ara", v: 192.8 },
+          { d: "02 Ara", v: 191.0 }, { d: "03 Ara", v: 187.0 }, { d: "04 Ara", v: 188.5 }, { d: "07 Ara", v: 184.2 },
+          { d: "08 Ara", v: 181.8 }, { d: "09 Ara", v: 181.8 }, { d: "10 Ara", v: 183.2 }
+        ]
+      },
+      EREGL: {
+        name: "Ereğli Demir Çelik", sector: "Enerji & Kimya", price: 30.88,
+        series: [
+          { d: "10 Kas", v: 32.52 }, { d: "11 Kas", v: 31.54 }, { d: "12 Kas", v: 32.06 }, { d: "13 Kas", v: 32.7 },
+          { d: "16 Kas", v: 32.22 }, { d: "17 Kas", v: 31.86 }, { d: "18 Kas", v: 31.2 }, { d: "19 Kas", v: 31.28 },
+          { d: "20 Kas", v: 30.26 }, { d: "23 Kas", v: 30.24 }, { d: "24 Kas", v: 29.84 }, { d: "25 Kas", v: 28.68 },
+          { d: "26 Kas", v: 29.58 }, { d: "27 Kas", v: 30.6 }, { d: "30 Kas", v: 32.66 }, { d: "01 Ara", v: 30.6 },
+          { d: "02 Ara", v: 30.3 }, { d: "03 Ara", v: 30.16 }, { d: "04 Ara", v: 30.24 }, { d: "07 Ara", v: 30.06 },
+          { d: "08 Ara", v: 29.72 }, { d: "09 Ara", v: 30.88 }, { d: "10 Ara", v: 30.88 }
+        ]
+      },
+      BIMAS: {
+        name: "BİM Birleşik Mağazalar", sector: "Perakende & Gıda", price: 376.0,
+        series: [
+          { d: "10 Kas", v: 381.25 }, { d: "11 Kas", v: 377.5 }, { d: "12 Kas", v: 388.0 }, { d: "13 Kas", v: 395.5 },
+          { d: "16 Kas", v: 394.5 }, { d: "17 Kas", v: 393.25 }, { d: "18 Kas", v: 389.75 }, { d: "19 Kas", v: 384.0 },
+          { d: "20 Kas", v: 374.25 }, { d: "23 Kas", v: 370.25 }, { d: "24 Kas", v: 368.0 }, { d: "25 Kas", v: 359.75 },
+          { d: "26 Kas", v: 360.0 }, { d: "27 Kas", v: 370.75 }, { d: "30 Kas", v: 370.75 }, { d: "01 Ara", v: 371.5 },
+          { d: "02 Ara", v: 370.0 }, { d: "03 Ara", v: 365.75 }, { d: "04 Ara", v: 373.0 }, { d: "07 Ara", v: 365.75 },
+          { d: "08 Ara", v: 372.25 }, { d: "09 Ara", v: 377.25 }, { d: "10 Ara", v: 376.0 }
+        ]
+      },
+      TCELL: {
+        name: "Turkcell İletişim", sector: "Telekom & GYO", price: 78.9,
+        series: [
+          { d: "10 Kas", v: 97.75 }, { d: "11 Kas", v: 95.3 }, { d: "12 Kas", v: 96.45 }, { d: "13 Kas", v: 97.0 },
+          { d: "16 Kas", v: 96.0 }, { d: "17 Kas", v: 96.3 }, { d: "18 Kas", v: 94.7 }, { d: "19 Kas", v: 93.05 },
+          { d: "20 Kas", v: 90.85 }, { d: "23 Kas", v: 91.1 }, { d: "24 Kas", v: 90.15 }, { d: "25 Kas", v: 86.95 },
+          { d: "26 Kas", v: 86.55 }, { d: "27 Kas", v: 89.4 }, { d: "30 Kas", v: 88.8 }, { d: "01 Ara", v: 89.55 },
+          { d: "02 Ara", v: 88.75 }, { d: "03 Ara", v: 86.5 }, { d: "04 Ara", v: 85.2 }, { d: "07 Ara", v: 81.2 },
+          { d: "08 Ara", v: 81.55 }, { d: "09 Ara", v: 76.2 }, { d: "10 Ara", v: 78.9 }
+        ]
+      },
+      FROTO: {
+        name: "Ford Otomotiv", sector: "Otomotiv", price: 62.5,
+        series: [
+          { d: "10 Kas", v: 75.9 }, { d: "11 Kas", v: 73.35 }, { d: "12 Kas", v: 73.35 }, { d: "13 Kas", v: 73.75 },
+          { d: "16 Kas", v: 73.0 }, { d: "17 Kas", v: 71.7 }, { d: "18 Kas", v: 72.6 }, { d: "19 Kas", v: 71.7 },
+          { d: "20 Kas", v: 70.2 }, { d: "23 Kas", v: 71.15 }, { d: "24 Kas", v: 69.9 }, { d: "25 Kas", v: 66.9 },
+          { d: "26 Kas", v: 65.8 }, { d: "27 Kas", v: 68.25 }, { d: "30 Kas", v: 68.35 }, { d: "01 Ara", v: 70.4 },
+          { d: "02 Ara", v: 68.85 }, { d: "03 Ara", v: 66.35 }, { d: "04 Ara", v: 66.8 }, { d: "07 Ara", v: 65.0 },
+          { d: "08 Ara", v: 63.9 }, { d: "09 Ara", v: 63.3 }, { d: "10 Ara", v: 62.5 }
+        ]
+      },
+      ASTOR: {
+        name: "Astor Enerji AS", sector: "Enerji & Kimya", price: 157.7,
+        series: [
+          { d: "10 Kas", v: 157.1 }, { d: "11 Kas", v: 161.1 }, { d: "12 Kas", v: 177.2 }, { d: "13 Kas", v: 163.8 },
+          { d: "16 Kas", v: 163.2 }, { d: "17 Kas", v: 160.0 }, { d: "18 Kas", v: 152.1 }, { d: "19 Kas", v: 152.9 },
+          { d: "20 Kas", v: 145.6 }, { d: "23 Kas", v: 145.9 }, { d: "24 Kas", v: 149.7 }, { d: "25 Kas", v: 152.4 },
+          { d: "26 Kas", v: 146.3 }, { d: "27 Kas", v: 160.9 }, { d: "30 Kas", v: 155.0 }, { d: "01 Ara", v: 162.0 },
+          { d: "02 Ara", v: 162.5 }, { d: "03 Ara", v: 159.6 }, { d: "04 Ara", v: 161.9 }, { d: "07 Ara", v: 155.6 },
+          { d: "08 Ara", v: 157.0 }, { d: "09 Ara", v: 161.4 }, { d: "10 Ara", v: 157.7 }
+        ]
+      },
+      AEFES: {
+        name: "Anadolu Efes Biracılık", sector: "Perakende & Gıda", price: 15.53,
+        series: [
+          { d: "10 Kas", v: 16.62 }, { d: "11 Kas", v: 16.40 }, { d: "12 Kas", v: 16.59 }, { d: "13 Kas", v: 16.55 },
+          { d: "16 Kas", v: 16.50 }, { d: "17 Kas", v: 16.26 }, { d: "18 Kas", v: 16.10 }, { d: "19 Kas", v: 16.24 },
+          { d: "20 Kas", v: 16.04 }, { d: "23 Kas", v: 15.96 }, { d: "24 Kas", v: 15.52 }, { d: "25 Kas", v: 14.62 },
+          { d: "26 Kas", v: 15.04 }, { d: "27 Kas", v: 15.43 }, { d: "30 Kas", v: 14.97 }, { d: "01 Ara", v: 15.56 },
+          { d: "02 Ara", v: 15.24 }, { d: "03 Ara", v: 15.17 }, { d: "04 Ara", v: 15.22 }, { d: "07 Ara", v: 15.02 },
+          { d: "08 Ara", v: 14.79 }, { d: "09 Ara", v: 14.81 }, { d: "10 Ara", v: 15.53 }
+        ]
+      },
+      EKGYO: {
+        name: "Emlak Konut GYO", sector: "Telekom & GYO", price: 14.96,
+        series: [
+          { d: "10 Kas", v: 18.38 }, { d: "11 Kas", v: 18.37 }, { d: "12 Kas", v: 18.81 }, { d: "13 Kas", v: 18.56 },
+          { d: "16 Kas", v: 18.55 }, { d: "17 Kas", v: 18.35 }, { d: "18 Kas", v: 17.87 }, { d: "19 Kas", v: 17.75 },
+          { d: "20 Kas", v: 17.42 }, { d: "23 Kas", v: 17.58 }, { d: "24 Kas", v: 17.26 }, { d: "25 Kas", v: 16.30 },
+          { d: "26 Kas", v: 16.66 }, { d: "27 Kas", v: 16.51 }, { d: "30 Kas", v: 16.09 }, { d: "01 Ara", v: 16.23 },
+          { d: "02 Ara", v: 15.86 }, { d: "03 Ara", v: 15.41 }, { d: "04 Ara", v: 15.35 }, { d: "07 Ara", v: 15.08 },
+          { d: "08 Ara", v: 15.00 }, { d: "09 Ara", v: 14.83 }, { d: "10 Ara", v: 14.96 }
+        ]
+      },
+      ENKAI: {
+        name: "Enka İnşaat ve Sanayi", sector: "Telekom & GYO", price: 78.4,
+        series: [
+          { d: "10 Kas", v: 81.00 }, { d: "11 Kas", v: 81.00 }, { d: "12 Kas", v: 82.35 }, { d: "13 Kas", v: 83.40 },
+          { d: "16 Kas", v: 82.70 }, { d: "17 Kas", v: 81.90 }, { d: "18 Kas", v: 80.00 }, { d: "19 Kas", v: 79.25 },
+          { d: "20 Kas", v: 77.25 }, { d: "23 Kas", v: 77.70 }, { d: "24 Kas", v: 76.00 }, { d: "25 Kas", v: 75.55 },
+          { d: "26 Kas", v: 76.55 }, { d: "27 Kas", v: 78.00 }, { d: "30 Kas", v: 78.45 }, { d: "01 Ara", v: 81.65 },
+          { d: "02 Ara", v: 81.50 }, { d: "03 Ara", v: 80.00 }, { d: "04 Ara", v: 80.45 }, { d: "07 Ara", v: 77.15 },
+          { d: "08 Ara", v: 77.15 }, { d: "09 Ara", v: 78.15 }, { d: "10 Ara", v: 78.40 }
+        ]
+      },
+      GUBRF: {
+        name: "Gübre Fabrikaları TAS", sector: "Enerji & Kimya", price: 281.5,
+        series: [
+          { d: "10 Kas", v: 288.00 }, { d: "11 Kas", v: 280.50 }, { d: "12 Kas", v: 280.50 }, { d: "13 Kas", v: 284.50 },
+          { d: "16 Kas", v: 290.25 }, { d: "17 Kas", v: 282.75 }, { d: "18 Kas", v: 276.25 }, { d: "19 Kas", v: 273.75 },
+          { d: "20 Kas", v: 268.75 }, { d: "23 Kas", v: 277.00 }, { d: "24 Kas", v: 272.00 }, { d: "25 Kas", v: 267.00 },
+          { d: "26 Kas", v: 277.00 }, { d: "27 Kas", v: 286.50 }, { d: "30 Kas", v: 283.50 }, { d: "01 Ara", v: 289.50 },
+          { d: "02 Ara", v: 286.00 }, { d: "03 Ara", v: 288.00 }, { d: "04 Ara", v: 288.25 }, { d: "07 Ara", v: 276.75 },
+          { d: "08 Ara", v: 276.50 }, { d: "09 Ara", v: 282.00 }, { d: "10 Ara", v: 281.50 }
+        ]
+      },
+      ISCTR: {
+        name: "Türkiye İş Bankası (C)", sector: "Bankacılık", price: 11.24,
+        series: [
+          { d: "10 Kas", v: 13.66 }, { d: "11 Kas", v: 13.60 }, { d: "12 Kas", v: 13.63 }, { d: "13 Kas", v: 13.55 },
+          { d: "16 Kas", v: 13.34 }, { d: "17 Kas", v: 13.05 }, { d: "18 Kas", v: 12.64 }, { d: "19 Kas", v: 12.74 },
+          { d: "20 Kas", v: 12.56 }, { d: "23 Kas", v: 12.53 }, { d: "24 Kas", v: 12.30 }, { d: "25 Kas", v: 11.82 },
+          { d: "26 Kas", v: 11.81 }, { d: "27 Kas", v: 11.81 }, { d: "30 Kas", v: 11.78 }, { d: "01 Ara", v: 11.90 },
+          { d: "02 Ara", v: 12.04 }, { d: "03 Ara", v: 11.96 }, { d: "04 Ara", v: 11.63 }, { d: "07 Ara", v: 11.23 },
+          { d: "08 Ara", v: 11.21 }, { d: "09 Ara", v: 11.22 }, { d: "10 Ara", v: 11.24 }
+        ]
+      },
+      KRDMD: {
+        name: "Kardemir (D)", sector: "Madencilik & Metal", price: 35.2,
+        series: [
+          { d: "10 Kas", v: 37.66 }, { d: "11 Kas", v: 37.92 }, { d: "12 Kas", v: 38.88 }, { d: "13 Kas", v: 38.90 },
+          { d: "16 Kas", v: 38.50 }, { d: "17 Kas", v: 38.52 }, { d: "18 Kas", v: 37.60 }, { d: "19 Kas", v: 37.74 },
+          { d: "20 Kas", v: 37.58 }, { d: "23 Kas", v: 36.90 }, { d: "24 Kas", v: 35.84 }, { d: "25 Kas", v: 34.30 },
+          { d: "26 Kas", v: 35.30 }, { d: "27 Kas", v: 36.38 }, { d: "30 Kas", v: 36.24 }, { d: "01 Ara", v: 37.34 },
+          { d: "02 Ara", v: 36.86 }, { d: "03 Ara", v: 35.76 }, { d: "04 Ara", v: 35.84 }, { d: "07 Ara", v: 34.76 },
+          { d: "08 Ara", v: 34.12 }, { d: "09 Ara", v: 35.24 }, { d: "10 Ara", v: 35.20 }
+        ]
+      },
+      MGROS: {
+        name: "Migros Ticaret AS", sector: "Perakende & Gıda", price: 402.25,
+        series: [
+          { d: "10 Kas", v: 491.00 }, { d: "11 Kas", v: 476.50 }, { d: "12 Kas", v: 475.50 }, { d: "13 Kas", v: 475.75 },
+          { d: "16 Kas", v: 468.75 }, { d: "17 Kas", v: 466.75 }, { d: "18 Kas", v: 455.00 }, { d: "19 Kas", v: 449.00 },
+          { d: "20 Kas", v: 435.25 }, { d: "23 Kas", v: 427.50 }, { d: "24 Kas", v: 414.25 }, { d: "25 Kas", v: 400.75 },
+          { d: "26 Kas", v: 399.75 }, { d: "27 Kas", v: 410.25 }, { d: "30 Kas", v: 407.25 }, { d: "01 Ara", v: 417.50 },
+          { d: "02 Ara", v: 418.00 }, { d: "03 Ara", v: 404.50 }, { d: "04 Ara", v: 403.00 }, { d: "07 Ara", v: 388.25 },
+          { d: "08 Ara", v: 389.00 }, { d: "09 Ara", v: 394.50 }, { d: "10 Ara", v: 402.25 }
+        ]
+      },
+      PETKM: {
+        name: "Petkim Petrokimya", sector: "Enerji & Kimya", price: 14.66,
+        series: [
+          { d: "10 Kas", v: 16.58 }, { d: "11 Kas", v: 16.61 }, { d: "12 Kas", v: 16.79 }, { d: "13 Kas", v: 16.66 },
+          { d: "16 Kas", v: 16.47 }, { d: "17 Kas", v: 16.18 }, { d: "18 Kas", v: 15.40 }, { d: "19 Kas", v: 15.39 },
+          { d: "20 Kas", v: 15.01 }, { d: "23 Kas", v: 14.76 }, { d: "24 Kas", v: 14.90 }, { d: "25 Kas", v: 14.77 },
+          { d: "26 Kas", v: 15.42 }, { d: "27 Kas", v: 15.51 }, { d: "30 Kas", v: 15.07 }, { d: "01 Ara", v: 15.67 },
+          { d: "02 Ara", v: 15.38 }, { d: "03 Ara", v: 14.80 }, { d: "04 Ara", v: 14.78 }, { d: "07 Ara", v: 14.21 },
+          { d: "08 Ara", v: 14.34 }, { d: "09 Ara", v: 14.47 }, { d: "10 Ara", v: 14.66 }
+        ]
+      },
+      PGSUS: {
+        name: "Pegasus Hava Taşımacılığı", sector: "Havacılık", price: 149.4,
+        series: [
+          { d: "10 Kas", v: 154.40 }, { d: "11 Kas", v: 154.80 }, { d: "12 Kas", v: 158.20 }, { d: "13 Kas", v: 155.30 },
+          { d: "16 Kas", v: 157.50 }, { d: "17 Kas", v: 158.80 }, { d: "18 Kas", v: 155.00 }, { d: "19 Kas", v: 156.60 },
+          { d: "20 Kas", v: 156.60 }, { d: "23 Kas", v: 152.40 }, { d: "24 Kas", v: 154.20 }, { d: "25 Kas", v: 151.00 },
+          { d: "26 Kas", v: 151.40 }, { d: "27 Kas", v: 152.60 }, { d: "30 Kas", v: 151.20 }, { d: "01 Ara", v: 151.40 },
+          { d: "02 Ara", v: 150.20 }, { d: "03 Ara", v: 151.30 }, { d: "04 Ara", v: 150.10 }, { d: "07 Ara", v: 146.60 },
+          { d: "08 Ara", v: 146.00 }, { d: "09 Ara", v: 146.20 }, { d: "10 Ara", v: 149.40 }
+        ]
+      },
+      SAHOL: {
+        name: "Sabancı Holding AS", sector: "Holding & Sanayi", price: 74.05,
+        series: [
+          { d: "10 Kas", v: 87.30 }, { d: "11 Kas", v: 86.15 }, { d: "12 Kas", v: 84.50 }, { d: "13 Kas", v: 85.20 },
+          { d: "16 Kas", v: 84.70 }, { d: "17 Kas", v: 83.00 }, { d: "18 Kas", v: 80.60 }, { d: "19 Kas", v: 80.20 },
+          { d: "20 Kas", v: 78.50 }, { d: "23 Kas", v: 78.20 }, { d: "24 Kas", v: 75.95 }, { d: "25 Kas", v: 74.10 },
+          { d: "26 Kas", v: 75.15 }, { d: "27 Kas", v: 75.60 }, { d: "30 Kas", v: 75.20 }, { d: "01 Ara", v: 77.95 },
+          { d: "02 Ara", v: 78.45 }, { d: "03 Ara", v: 77.30 }, { d: "04 Ara", v: 76.40 }, { d: "07 Ara", v: 73.95 },
+          { d: "08 Ara", v: 73.80 }, { d: "09 Ara", v: 73.60 }, { d: "10 Ara", v: 74.05 }
+        ]
+      },
+      SASA: {
+        name: "SASA Polyester Sanayi", sector: "Enerji & Kimya", price: 1.32,
+        series: [
+          { d: "10 Kas", v: 1.59 }, { d: "11 Kas", v: 1.56 }, { d: "12 Kas", v: 1.60 }, { d: "13 Kas", v: 1.59 },
+          { d: "16 Kas", v: 1.59 }, { d: "17 Kas", v: 1.56 }, { d: "18 Kas", v: 1.50 }, { d: "19 Kas", v: 1.50 },
+          { d: "20 Kas", v: 1.44 }, { d: "23 Kas", v: 1.45 }, { d: "24 Kas", v: 1.43 }, { d: "25 Kas", v: 1.39 },
+          { d: "26 Kas", v: 1.44 }, { d: "27 Kas", v: 1.45 }, { d: "30 Kas", v: 1.45 }, { d: "01 Ara", v: 1.47 },
+          { d: "02 Ara", v: 1.38 }, { d: "03 Ara", v: 1.37 }, { d: "04 Ara", v: 1.37 }, { d: "07 Ara", v: 1.32 },
+          { d: "08 Ara", v: 1.29 }, { d: "09 Ara", v: 1.30 }, { d: "10 Ara", v: 1.32 }
+        ]
+      },
+      SISE: {
+        name: "Şişecam Fabrikaları", sector: "Holding & Sanayi", price: 30.22,
+        series: [
+          { d: "10 Kas", v: 35.72 }, { d: "11 Kas", v: 35.24 }, { d: "12 Kas", v: 36.02 }, { d: "13 Kas", v: 35.86 },
+          { d: "16 Kas", v: 34.84 }, { d: "17 Kas", v: 34.30 }, { d: "18 Kas", v: 33.58 }, { d: "19 Kas", v: 33.32 },
+          { d: "20 Kas", v: 32.18 }, { d: "23 Kas", v: 31.84 }, { d: "24 Kas", v: 31.22 }, { d: "25 Kas", v: 30.22 },
+          { d: "26 Kas", v: 31.28 }, { d: "27 Kas", v: 31.90 }, { d: "30 Kas", v: 31.48 }, { d: "01 Ara", v: 32.46 },
+          { d: "02 Ara", v: 32.00 }, { d: "03 Ara", v: 31.42 }, { d: "04 Ara", v: 31.24 }, { d: "07 Ara", v: 30.48 },
+          { d: "08 Ara", v: 30.12 }, { d: "09 Ara", v: 29.94 }, { d: "10 Ara", v: 30.22 }
+        ]
+      },
+      TAVHL: {
+        name: "TAV Havalimanları", sector: "Havacılık", price: 282.5,
+        series: [
+          { d: "10 Kas", v: 302.00 }, { d: "11 Kas", v: 299.25 }, { d: "12 Kas", v: 301.00 }, { d: "13 Kas", v: 302.25 },
+          { d: "16 Kas", v: 304.00 }, { d: "17 Kas", v: 302.75 }, { d: "18 Kas", v: 291.00 }, { d: "19 Kas", v: 291.50 },
+          { d: "20 Kas", v: 284.75 }, { d: "23 Kas", v: 288.00 }, { d: "24 Kas", v: 288.00 }, { d: "25 Kas", v: 280.50 },
+          { d: "26 Kas", v: 281.00 }, { d: "27 Kas", v: 287.75 }, { d: "30 Kas", v: 286.50 }, { d: "01 Ara", v: 298.25 },
+          { d: "02 Ara", v: 303.00 }, { d: "03 Ara", v: 293.00 }, { d: "04 Ara", v: 288.50 }, { d: "07 Ara", v: 286.00 },
+          { d: "08 Ara", v: 282.25 }, { d: "09 Ara", v: 280.25 }, { d: "10 Ara", v: 282.50 }
+        ]
+      },
+      TRALT: {
+        name: "Türk Altın İşletmeleri", sector: "Madencilik & Metal", price: 36.1,
+        series: [
+          { d: "10 Kas", v: 38.90 }, { d: "11 Kas", v: 38.72 }, { d: "12 Kas", v: 37.68 }, { d: "13 Kas", v: 38.18 },
+          { d: "16 Kas", v: 38.76 }, { d: "17 Kas", v: 37.84 }, { d: "18 Kas", v: 35.96 }, { d: "19 Kas", v: 35.64 },
+          { d: "20 Kas", v: 35.30 }, { d: "23 Kas", v: 35.74 }, { d: "24 Kas", v: 34.32 }, { d: "25 Kas", v: 32.10 },
+          { d: "26 Kas", v: 33.02 }, { d: "27 Kas", v: 35.54 }, { d: "30 Kas", v: 34.76 }, { d: "01 Ara", v: 35.68 },
+          { d: "02 Ara", v: 35.52 }, { d: "03 Ara", v: 35.52 }, { d: "04 Ara", v: 35.90 }, { d: "07 Ara", v: 35.20 },
+          { d: "08 Ara", v: 35.30 }, { d: "09 Ara", v: 36.64 }, { d: "10 Ara", v: 36.10 }
+        ]
+      },
+      TRMET: {
+        name: "TR Anadolu Metal", sector: "Madencilik & Metal", price: 106.8,
+        series: [
+          { d: "10 Kas", v: 112.20 }, { d: "11 Kas", v: 112.00 }, { d: "12 Kas", v: 108.30 }, { d: "13 Kas", v: 110.80 },
+          { d: "16 Kas", v: 115.20 }, { d: "17 Kas", v: 113.50 }, { d: "18 Kas", v: 109.90 }, { d: "19 Kas", v: 110.40 },
+          { d: "20 Kas", v: 105.30 }, { d: "23 Kas", v: 106.70 }, { d: "24 Kas", v: 102.40 }, { d: "25 Kas", v: 95.30 },
+          { d: "26 Kas", v: 96.80 }, { d: "27 Kas", v: 101.40 }, { d: "30 Kas", v: 101.40 }, { d: "01 Ara", v: 107.20 },
+          { d: "02 Ara", v: 107.00 }, { d: "03 Ara", v: 105.90 }, { d: "04 Ara", v: 107.00 }, { d: "07 Ara", v: 104.10 },
+          { d: "08 Ara", v: 104.90 }, { d: "09 Ara", v: 109.00 }, { d: "10 Ara", v: 106.80 }
+        ]
+      },
+      TTKOM: {
+        name: "Türk Telekomünikasyon", sector: "Telekom & GYO", price: 41.8,
+        series: [
+          { d: "10 Kas", v: 50.45 }, { d: "11 Kas", v: 49.30 }, { d: "12 Kas", v: 50.55 }, { d: "13 Kas", v: 51.40 },
+          { d: "16 Kas", v: 51.20 }, { d: "17 Kas", v: 51.10 }, { d: "18 Kas", v: 49.30 }, { d: "19 Kas", v: 48.80 },
+          { d: "20 Kas", v: 47.48 }, { d: "23 Kas", v: 47.32 }, { d: "24 Kas", v: 46.30 }, { d: "25 Kas", v: 44.66 },
+          { d: "26 Kas", v: 44.76 }, { d: "27 Kas", v: 45.88 }, { d: "30 Kas", v: 46.36 }, { d: "01 Ara", v: 46.96 },
+          { d: "02 Ara", v: 46.10 }, { d: "03 Ara", v: 44.86 }, { d: "04 Ara", v: 44.20 }, { d: "07 Ara", v: 41.52 },
+          { d: "08 Ara", v: 40.94 }, { d: "09 Ara", v: 40.84 }, { d: "10 Ara", v: 41.80 }
+        ]
+      },
+      VAKBN: {
+        name: "VakıfBank TAO", sector: "Bankacılık", price: 28.72,
+        series: [
+          { d: "10 Kas", v: 33.48 }, { d: "11 Kas", v: 32.78 }, { d: "12 Kas", v: 33.62 }, { d: "13 Kas", v: 33.24 },
+          { d: "16 Kas", v: 33.20 }, { d: "17 Kas", v: 33.04 }, { d: "18 Kas", v: 32.78 }, { d: "19 Kas", v: 33.36 },
+          { d: "20 Kas", v: 33.00 }, { d: "23 Kas", v: 33.14 }, { d: "24 Kas", v: 32.40 }, { d: "25 Kas", v: 31.00 },
+          { d: "26 Kas", v: 31.58 }, { d: "27 Kas", v: 30.30 }, { d: "30 Kas", v: 29.74 }, { d: "01 Ara", v: 30.12 },
+          { d: "02 Ara", v: 30.64 }, { d: "03 Ara", v: 30.32 }, { d: "04 Ara", v: 29.90 }, { d: "07 Ara", v: 29.30 },
+          { d: "08 Ara", v: 28.92 }, { d: "09 Ara", v: 28.64 }, { d: "10 Ara", v: 28.72 }
+        ]
+      },
+      YKBNK: {
+        name: "Yapı ve Kredi Bankası", sector: "Bankacılık", price: 31.5,
+        series: [
+          { d: "10 Kas", v: 38.48 }, { d: "11 Kas", v: 38.44 }, { d: "12 Kas", v: 37.90 }, { d: "13 Kas", v: 37.78 },
+          { d: "16 Kas", v: 37.48 }, { d: "17 Kas", v: 37.36 }, { d: "18 Kas", v: 36.52 }, { d: "19 Kas", v: 36.76 },
+          { d: "20 Kas", v: 36.16 }, { d: "23 Kas", v: 36.80 }, { d: "24 Kas", v: 35.72 }, { d: "25 Kas", v: 34.04 },
+          { d: "26 Kas", v: 33.52 }, { d: "27 Kas", v: 32.92 }, { d: "30 Kas", v: 32.74 }, { d: "01 Ara", v: 32.78 },
+          { d: "02 Ara", v: 32.94 }, { d: "03 Ara", v: 32.72 }, { d: "04 Ara", v: 31.64 }, { d: "07 Ara", v: 30.90 },
+          { d: "08 Ara", v: 31.06 }, { d: "09 Ara", v: 31.60 }, { d: "10 Ara", v: 31.50 }
+        ]
+      }
+    };
+
+    // Likit ve Dar Makaslı Gerçek BIST 30 + Endeks Varantları (BNP Paribas Markets)
+    const INITIAL_WARRANTS = [
+      { code: "IVBGQ.V", isin: "NLBNPTR1M3Y2", underlying: "XU030", type: "CALL", strike: 14500.0, price: 1.10, bid: 1.09, leverage: 8.76, ratio: 0.001, delta: 0.70, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "IVBGR.V", isin: "NLBNPTR1M3Z9", underlying: "XU030", type: "CALL", strike: 15000.0, price: 0.82, bid: 0.81, leverage: 9.54, ratio: 0.001, delta: 0.57, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "IVBTT.V", isin: "NLBNPTR1M5A7", underlying: "XU030", type: "PUT",  strike: 16500.0, price: 1.58, bid: 1.57, leverage: 6.51, ratio: 0.001, delta: -0.75, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "ASBJZ.V", isin: "NLBNPTR1LPS7", underlying: "ASELS", type: "CALL", strike: 350.0, price: 1.48, bid: 1.47, leverage: 6.39, ratio: 0.05, delta: 0.56, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "ASBVA.V", isin: "NLBNPTR1LXD3", underlying: "ASELS", type: "PUT",  strike: 330.0, price: 0.92, bid: 0.91, leverage: 5.29, ratio: 0.05, delta: -0.29, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "TKBKH.V", isin: "NLBNPTR1MDJ0", underlying: "THYAO", type: "CALL", strike: 380.0, price: 0.61, bid: 0.60, leverage: 5.25, ratio: 0.03, delta: 0.34, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "TKBKD.V", isin: "NLBNPTR1LSN2", underlying: "THYAO", type: "CALL", strike: 400.0, price: 0.26, bid: 0.25, leverage: 6.16, ratio: 0.03, delta: 0.17, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "TRBKD.V", isin: "NLBNPTR1LSZ6", underlying: "TUPRS", type: "CALL", strike: 360.0, price: 1.12, bid: 1.11, leverage: 7.23, ratio: 0.05, delta: 0.46, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "TRBRC.V", isin: "NLBNPTR1MK88", underlying: "TUPRS", type: "PUT",  strike: 340.0, price: 1.30, bid: 1.29, leverage: 4.74, ratio: 0.05, delta: -0.35, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "TOBJR.V", isin: "NLBNPTR1MDO0", underlying: "TOASO", type: "CALL", strike: 290.0, price: 0.51, bid: 0.50, leverage: 5.11, ratio: 0.03, delta: 0.35, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "TOBQZ.V", isin: "NLBNPTR1LZF3", underlying: "TOASO", type: "PUT",  strike: 250.0, price: 0.60, bid: 0.59, leverage: 4.98, ratio: 0.03, delta: -0.41, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "GABJS.V", isin: "NLBNPTR1LQS5", underlying: "GARAN", type: "CALL", strike: 140.0, price: 0.89, bid: 0.88, leverage: 5.63, ratio: 0.05, delta: 0.71, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "GABJY.V", isin: "NLBNPTR1MBQ9", underlying: "GARAN", type: "CALL", strike: 185.0, price: 0.28, bid: 0.27, leverage: 5.91, ratio: 0.05, delta: 0.24, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "ABBKM.V", isin: "NLBNPTR1MAM0", underlying: "AKBNK", type: "CALL", strike: 68.0,  price: 1.65, bid: 1.64, leverage: 4.61, ratio: 0.20, delta: 0.64, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "ABBWH.V", isin: "NLBNPTR1MHW4", underlying: "AKBNK", type: "PUT",  strike: 58.0,  price: 0.49, bid: 0.48, leverage: 3.51, ratio: 0.20, delta: -0.15, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "KHBJL.V", isin: "NLBNPTR1MBZ0", underlying: "KCHOL", type: "CALL", strike: 220.0, price: 0.67, bid: 0.66, leverage: 5.60, ratio: 0.05, delta: 0.41, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "EDBKL.V", isin: "NLBNPTR1MBF2", underlying: "EREGL", type: "CALL", strike: 35.0,  price: 0.45, bid: 0.44, leverage: 5.58, ratio: 0.20, delta: 0.41, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "EDBVS.V", isin: "NLBNPTR1LXV5", underlying: "EREGL", type: "PUT",  strike: 35.0,  price: 0.32, bid: 0.31, leverage: 5.10, ratio: 0.20, delta: -0.22, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "BIBJT.V", isin: "NLBNPTR1MB30", underlying: "BIMAS", type: "CALL", strike: 560.0, price: 0.29, bid: 0.28, leverage: 4.65, ratio: 0.04, delta: 0.09, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "BIBQZ.V", isin: "NLBNPTR1LXK8", underlying: "BIMAS", type: "PUT",  strike: 380.0, price: 0.81, bid: 0.80, leverage: 5.90, ratio: 0.04, delta: -0.33, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "TLBJT.V", isin: "NLBNPTR1MDC5", underlying: "TCELL", type: "CALL", strike: 90.0,  price: 1.18, bid: 1.17, leverage: 5.01, ratio: 0.10, delta: 0.66, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "TLBSA.V", isin: "NLBNPTR1MJU4", underlying: "TCELL", type: "PUT",  strike: 90.0,  price: 0.65, bid: 0.64, leverage: 4.41, ratio: 0.10, delta: -0.32, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "FRBJJ.V", isin: "NLBNPTR1MBJ4", underlying: "FROTO", type: "CALL", strike: 75.0,  price: 0.63, bid: 0.62, leverage: 5.36, ratio: 0.10, delta: 0.48, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "FRBRW.V", isin: "NLBNPTR1MIN1", underlying: "FROTO", type: "PUT",  strike: 65.0,  price: 0.39, bid: 0.38, leverage: 4.33, ratio: 0.10, delta: -0.24, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "ATBFI.V", isin: "NLBNPTR1MAX7", underlying: "ASTOR", type: "CALL", strike: 230.0, price: 0.77, bid: 0.76, leverage: 3.02, ratio: 0.05, delta: 0.30, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "ATBQZ.V", isin: "NLBNPTR1LXH4", underlying: "ASTOR", type: "PUT",  strike: 150.0, price: 1.01, bid: 1.00, leverage: 2.69, ratio: 0.05, delta: -0.35, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "EFBCE.V", isin: "NLBNPTR1MAG2", underlying: "AEFES", type: "CALL", strike: 18.0,  price: 0.93, bid: 0.92, leverage: 4.35, ratio: 0.50, delta: 0.54, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "EYBKD.V", isin: "NLBNPTR1LQ75", underlying: "EKGYO", type: "CALL", strike: 19.0,  price: 0.85, bid: 0.84, leverage: 5.93, ratio: 0.50, delta: 0.55, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "EYBVS.V", isin: "NLBNPTR1LXN2", underlying: "EKGYO", type: "PUT",  strike: 19.0,  price: 0.82, bid: 0.81, leverage: 4.92, ratio: 0.50, delta: -0.44, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "ICBVS.V", isin: "NLBNPTR1LY67", underlying: "ISCTR", type: "PUT",  strike: 12.0,  price: 0.54, bid: 0.53, leverage: 5.81, ratio: 1.00, delta: -0.25, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "MGBEC.V", isin: "NLBNPTR1MCF0", underlying: "MGROS", type: "CALL", strike: 550.0, price: 0.62, bid: 0.61, leverage: 4.40, ratio: 0.02, delta: 0.35, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "PGBJV.V", isin: "NLBNPTR1MCO2", underlying: "PGSUS", type: "CALL", strike: 160.0, price: 0.78, bid: 0.77, leverage: 5.27, ratio: 0.05, delta: 0.55, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "TABDM.V", isin: "NLBNPTR1LSA9", underlying: "TAVHL", type: "CALL", strike: 260.0, price: 2.45, bid: 2.43, leverage: 4.80, ratio: 0.05, delta: 0.83, expiry: "31 Ara 2026", daysLeft: 20 },
+      { code: "TABRC.V", isin: "NLBNPTR1MJR0", underlying: "TAVHL", type: "PUT",  strike: 290.0, price: 1.02, bid: 1.01, leverage: 4.45, ratio: 0.05, delta: -0.32, expiry: "29 Oca 2027", daysLeft: 49 },
+      { code: "YPBVP.V", isin: "NLBNPTR1LZP2", underlying: "YKBNK", type: "PUT",  strike: 32.0,  price: 0.32, bid: 0.31, leverage: 4.63, ratio: 0.30, delta: -0.15, expiry: "31 Ara 2026", daysLeft: 20 }
+    ];
+
+    const state = {
+      warrants: [...INITIAL_WARRANTS],
+      selectedCode: "ASBJZ.V",
+      sectorFilter: "ALL",
+      typeFilter: "ALL",
+      searchQuery: "",
+      sortBy: "default",
+      timeframe: "ALL",
+      showSma10: true,
+      subChartMode: "payoff",
+      activeTab: "overview",
+      compareCodes: ["ASBJZ.V", "ASBVA.V", "TKBKH.V", "TOBJR.V"],
+      watchlist: new Set(["ASBJZ.V", "TOBJR.V", "ABBWH.V"]),
+      notes: {}
+    };
+
+    try {
+      const sw = localStorage.getItem("varantlab_real_watch");
+      if (sw) state.watchlist = new Set(JSON.parse(sw));
+      const sn = localStorage.getItem("varantlab_real_notes");
+      if (sn) state.notes = JSON.parse(sn) || {};
+    } catch (e) {}
+
+    function persistState() {
+      try {
+        localStorage.setItem("varantlab_real_watch", JSON.stringify([...state.watchlist]));
+        localStorage.setItem("varantlab_real_notes", JSON.stringify(state.notes));
+      } catch (e) {}
+    }
+
+    function calcSMA(values, period) {
+      return values.map((_, idx) => {
+        if (idx < period - 1) return null;
+        let sum = 0;
+        for (let i = idx - period + 1; i <= idx; i++) sum += values[i];
+        return sum / period;
+      });
+    }
+
+    function calcRSI(values, period = 9) {
+      const rsi = new Array(values.length).fill(null);
+      if (values.length <= period) return rsi;
+      let g = 0, l = 0;
+      for (let i = 1; i <= period; i++) {
+        const d = values[i] - values[i - 1];
+        if (d >= 0) g += d; else l += Math.abs(d);
+      }
+      let ag = g / period, al = l / period;
+      rsi[period] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+      for (let i = period + 1; i < values.length; i++) {
+        const d = values[i] - values[i - 1];
+        ag = (ag * (period - 1) + (d > 0 ? d : 0)) / period;
+        al = (al * (period - 1) + (d < 0 ? Math.abs(d) : 0)) / period;
+        rsi[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+      }
+      return rsi;
+    }
+
+    // Eğitim Amaçlı Varant Sinyal & Skor Motoru
+    function evaluateWarrant(w) {
+      const u = UNDERLYINGS[w.underlying];
+      const vals = u.series.map(p => p.v);
+      const sma5 = calcSMA(vals, 5);
+      const sma10 = calcSMA(vals, 10);
+      const rsiArr = calcRSI(vals, 9);
+
+      const last = vals[vals.length - 1];
+      const first = vals[0];
+      const chg1M = first > 0 ? ((last - first) / first) * 100 : 0;
+      const lastSma5 = sma5[sma5.length - 1];
+      const lastSma10 = sma10[sma10.length - 1];
+      const lastRsi = rsiArr[rsiArr.length - 1] ?? 50;
+
+      // Hisse yönü (-2 ile +2 arası)
+      let stockTrend = 0;
+      if (lastSma10 !== null) stockTrend += last > lastSma10 ? 1 : -1;
+      if (lastSma5 !== null && lastSma10 !== null) stockTrend += lastSma5 > lastSma10 ? 1 : -1;
+
+      // Varant yönü ile uyum
+      let fitScore = 50;
+      if (w.type === "CALL") {
+        fitScore += stockTrend * 18;
+        if (lastRsi < 32) fitScore += 12; // çok düşmüş, tepki şansı
+        else if (lastRsi > 72) fitScore -= 10;
+      } else {
+        fitScore -= stockTrend * 18;
+        if (lastRsi > 70) fitScore += 12;
+        else if (lastRsi < 30) fitScore -= 8; // çok düşmüş, geri dönebilir
+      }
+
+      // Vade ve hedef mesafesi cezası
+      if (w.daysLeft < 20) fitScore -= 18;
+      else if (w.daysLeft >= 40) fitScore += 8;
+
+      const distPct = ((w.strike - last) / last) * 100;
+      const absDist = Math.abs(distPct);
+      const inMoney = w.type === "CALL" ? last >= w.strike : last <= w.strike;
+
+      fitScore = Math.max(10, Math.min(95, Math.round(fitScore)));
+
+      let signalLabel = "İzle / Bekle (Eğitim)";
+      let signalBadge = "bg-amber-400 text-slate-900";
+      let listBadge = "bg-amber-100 text-amber-800";
+      let listShort = "İzle";
+
+      if (w.daysLeft < 20 && !inMoney) {
+        signalLabel = "Yüksek Erime Riski (Uzak Dur)";
+        signalBadge = "bg-rose-400 text-slate-950";
+        listBadge = "bg-rose-100 text-rose-800";
+        listShort = "Riskli";
+      } else if (fitScore >= 68) {
+        signalLabel = w.type === "CALL" ? "Alım Senaryosu Uygun" : "Satım Senaryosu Uygun";
+        signalBadge = "bg-emerald-400 text-slate-900";
+        listBadge = "bg-emerald-100 text-emerald-800";
+        listShort = "Uygun";
+      } else if (fitScore <= 38) {
+        signalLabel = "Yön Ters / Riskli (Bekle)";
+        signalBadge = "bg-rose-400 text-slate-950";
+        listBadge = "bg-rose-100 text-rose-800";
+        listShort = "Ters Yön";
+      }
+
+      // Günlük tahmini zaman erimesi (%)
+      const dailyDecayPct = w.daysLeft > 0 ? Math.min(6, (45 / w.daysLeft) * 1.1) : 5;
+      let decayRiskLabel = "Düşük / Yavaş";
+      let decayCls = "text-emerald-700";
+      if (w.daysLeft < 25) {
+        decayRiskLabel = "Yüksek (Hızlı Erir)";
+        decayCls = "text-rose-600";
+      } else if (w.daysLeft < 42) {
+        decayRiskLabel = "Orta Risk";
+        decayCls = "text-amber-600";
+      }
+
+      // Sade Türkçe Eğitim Özeti
+      const dirWord = w.type === "CALL" ? "yükselmesini" : "düşmesini";
+      const trendWord = stockTrend > 0 ? "yukarı yönlü" : stockTrend < 0 ? "aşağı yönlü" : "kararsız";
+      const moneyText = inMoney
+        ? `Hisse şu an hedefin (${w.strike.toFixed(2)} ₺) içinde, yani varantın gerçek değeri var.`
+        : `Hisse hedeften %${absDist.toFixed(1)} uzakta.`;
+
+      const summary = `${w.code}, ${w.underlying} hissesinin ${dirWord} bekleyen bir ${w.type === "CALL" ? "Alım" : "Satım"} varantıdır. Dayanak hisse şu an ${trendWord} seyrediyor (1A: %${chg1M >= 0 ? "+" : ""}${chg1M.toFixed(1)}). ${moneyText} ${w.daysLeft} gün vadesi ve ${w.leverage.toFixed(1)}x kaldıracı var; hisse %1 oynarsa bu varant yaklaşık %${w.leverage.toFixed(1)} oynar.`;
+
+      // +%5-%10 Hedef ve -%2 Stop-Loss Analizi
+      const tp5 = +(w.price * 1.05).toFixed(2);
+      const tp10 = +(w.price * 1.10).toFixed(2);
+      const sl2 = +(w.price * 0.98).toFixed(2);
+      const reqMove5 = w.leverage > 0 ? (5 / w.leverage) : 5;
+      const reqMove10 = w.leverage > 0 ? (10 / w.leverage) : 10;
+      const slStockMove = w.leverage > 0 ? (2 / w.leverage) : 2;
+      const bidPrice = w.bid !== undefined ? w.bid : Math.max(0.01, +(w.price - 0.01).toFixed(2));
+      const spreadPct = w.price > 0 ? ((w.price - bidPrice) / w.price) * 100 : 0;
+      const stockStopPrice = w.type === "CALL"
+        ? +(last * (1 - slStockMove / 100)).toFixed(2)
+        : +(last * (1 + slStockMove / 100)).toFixed(2);
+      const commissionCostPct = 0.08; // ~%0.04 alış + %0.04 satış aracı kurum komisyonu
+      const totalBreakevenPct = +(spreadPct + commissionCostPct).toFixed(2);
+      const targetFit = (fitScore >= 60 && w.leverage >= 3.5 && spreadPct <= 2.5 && w.daysLeft >= 15);
+
+      return {
+        u, chg1M, lastRsi, stockTrend, fitScore,
+        signalLabel, signalBadge, listBadge, listShort,
+        inMoney, absDist, dailyDecayPct, decayRiskLabel, decayCls, summary,
+        tp5, tp10, sl2, reqMove5, reqMove10, slStockMove, stockStopPrice,
+        spreadPct, commissionCostPct, totalBreakevenPct, targetFit
+      };
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      document.getElementById("toastMsg").textContent = msg;
+      t.classList.remove("hidden");
+      t.classList.add("flex");
+      clearTimeout(t._t);
+      t._t = setTimeout(() => { t.classList.add("hidden"); t.classList.remove("flex"); }, 2600);
+    }
+
+    let priceChart = null, subChart = null, compareChart = null;
+
+    function getSelectedWarrant() {
+      return state.warrants.find(w => w.code === state.selectedCode) || state.warrants[0];
+    }
+
+    function renderWarrantList() {
+      const container = document.getElementById("warrantListContainer");
+      const q = state.searchQuery.trim().toLowerCase();
+
+      let list = state.warrants.map(w => ({ w, ev: evaluateWarrant(w) })).filter(({ w, ev }) => {
+        if (state.sectorFilter !== "ALL" && ev.u.sector !== state.sectorFilter) return false;
+        if (state.typeFilter === "CALL" && w.type !== "CALL") return false;
+        if (state.typeFilter === "PUT" && w.type !== "PUT") return false;
+        if (state.typeFilter === "TARGET" && !ev.targetFit) return false;
+        if (state.typeFilter === "SIGNAL" && ev.fitScore < 68) return false;
+        if (state.typeFilter === "WATCHLIST" && !state.watchlist.has(w.code)) return false;
+        if (q && !w.code.toLowerCase().includes(q) && !w.underlying.toLowerCase().includes(q) && !ev.u.name.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (state.sortBy === "score_desc") list.sort((a, b) => b.ev.fitScore - a.ev.fitScore);
+      else if (state.sortBy === "lev_desc") list.sort((a, b) => b.w.leverage - a.w.leverage);
+      else if (state.sortBy === "days_desc") list.sort((a, b) => b.w.daysLeft - a.w.daysLeft);
+
+      document.getElementById("warrantCountLabel").textContent = `${list.length} varant senaryosu`;
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-500">Seçtiğin filtreye uyan varant bulunamadı.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(({ w, ev }) => {
+        const isSel = w.code === state.selectedCode;
+        const isWatched = state.watchlist.has(w.code);
+        const typeTag = w.type === "CALL"
+          ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">ALIM</span>`
+          : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">SATIM</span>`;
+        return `
+          <div data-select-code="${w.code}" class="px-4 py-3 flex items-center justify-between gap-2.5 cursor-pointer transition ${isSel ? "bg-slate-900/5 border-l-4 border-l-slate-900" : "hover:bg-slate-50"}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-sm text-slate-900">${w.code}</span>
+                ${typeTag}
+                <span class="text-[10px] font-semibold text-slate-500">${w.underlying}</span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${ev.listBadge}">${ev.listShort}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">Hedef: ${w.strike.toFixed(0)} ₺ • ${w.leverage.toFixed(1)}x • ${w.daysLeft} gün</p>
+            </div>
+            <div class="text-right tabular-nums shrink-0">
+              <div class="text-sm font-semibold text-slate-900">${w.price.toFixed(2)} ₺</div>
+              <div class="text-[11px] text-slate-500">Puan: ${ev.fitScore}/100</div>
+            </div>
+            <button type="button" data-watch-code="${w.code}" title="Favorilere Ekle/Çıkar" class="p-1.5 rounded-lg hover:bg-slate-200/60 transition ${isWatched ? "text-amber-500" : "text-slate-300"}">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 ${isWatched ? "fill-amber-400" : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderDetail() {
+      const w = getSelectedWarrant();
+      const ev = evaluateWarrant(w);
+      const isWatched = state.watchlist.has(w.code);
+
+      document.getElementById("detailCode").textContent = w.code;
+      const tBadge = document.getElementById("detailTypeBadge");
+      tBadge.textContent = w.type === "CALL" ? "ALIM (Call — Yükseliş)" : "SATIM (Put — Düşüş)";
+      tBadge.className = w.type === "CALL"
+        ? "px-2.5 py-0.5 text-xs font-bold rounded-md bg-emerald-100 text-emerald-800"
+        : "px-2.5 py-0.5 text-xs font-bold rounded-md bg-rose-100 text-rose-800";
+
+      document.getElementById("detailUnderlyingBadge").textContent = `Dayanak: ${w.underlying}`;
+      document.getElementById("detailDesc").textContent = `${ev.u.name} — Gerçek BIST ${w.type === "CALL" ? "Alım" : "Satım"} Varantı`;
+      const metaParts = [];
+      if (w.isin) metaParts.push(`ISIN: ${w.isin}`);
+      if (w.expiry) metaParts.push(`Vade: ${w.expiry}`);
+      if (w.ratio !== undefined) metaParts.push(`Çarpan: ${w.ratio}`);
+      if (w.delta !== undefined) metaParts.push(`Delta: ${w.delta.toFixed(2)}`);
+      if (w.bid !== undefined) metaParts.push(`Alış/Satış: ${w.bid.toFixed(2)} / ${w.price.toFixed(2)} ₺`);
+      document.getElementById("detailMeta").textContent = metaParts.length ? metaParts.join(" • ") : "Özel eklenen varant";
+      document.getElementById("detailWarrantPrice").textContent = `${w.price.toFixed(2)} ₺`;
+      document.getElementById("detailStockPriceBadge").textContent = `${w.underlying} Fiyatı: ${ev.u.price.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺`;
+
+      document.getElementById("detailWatchlistText").textContent = isWatched ? "Favoride" : "Favoriye Al";
+      document.getElementById("detailWatchlistBtn").className = `inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium border transition ${isWatched ? "border-amber-300 bg-amber-50 text-amber-700" : "border-slate-200 hover:bg-slate-50 text-slate-600"}`;
+
+      document.getElementById("detailStrike").textContent = `${w.strike.toFixed(2)} ₺`;
+      document.getElementById("detailMoneyness").textContent = ev.inMoney
+        ? `Kârda (%${ev.absDist.toFixed(1)} içeride)`
+        : `Hedef Dışında (%${ev.absDist.toFixed(1)} uzakta)`;
+      document.getElementById("detailLeverage").textContent = `${w.leverage.toFixed(1)}x`;
+      document.getElementById("detailDaysLeft").textContent = `${w.daysLeft} Gün`;
+
+      document.getElementById("plainSignalBadge").textContent = ev.signalLabel;
+      document.getElementById("plainSignalBadge").className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${ev.signalBadge}`;
+      document.getElementById("plainSummaryText").textContent = ev.summary;
+
+      const tEl = document.getElementById("kpiTrend");
+      tEl.textContent = ev.stockTrend > 0 ? "Yukarı Yönlü" : ev.stockTrend < 0 ? "Aşağı Yönlü" : "Kararsız";
+      tEl.className = `text-lg font-bold mt-1 ${ev.stockTrend > 0 ? "text-emerald-700" : ev.stockTrend < 0 ? "text-rose-600" : "text-amber-600"}`;
+      document.getElementById("kpiTrendDesc").textContent = `1A: %${ev.chg1M >= 0 ? "+" : ""}${ev.chg1M.toFixed(1)} • RSI: ${ev.lastRsi.toFixed(0)}/100`;
+
+      document.getElementById("kpiLev").textContent = `${w.leverage.toFixed(1)}x Hızlı`;
+      document.getElementById("kpiDecayDesc").textContent = `${w.daysLeft} gün kaldı • günlük ~%${ev.dailyDecayPct.toFixed(1)} erime (${ev.decayRiskLabel})`;
+
+      document.getElementById("kpiFit").textContent = `${ev.fitScore} / 100 Puan`;
+      document.getElementById("kpiFitDesc").textContent = ev.fitScore >= 68 ? "Senaryo dayanak yönüyle uyumlu" : ev.fitScore <= 38 ? "Dayanak yönü ters veya vade kısa" : "Bekle-gör bölgesi";
+
+      // Hedef & Hisse Bazlı Stop + Kademe/Komisyon Maliyeti
+      const tfBadge = document.getElementById("targetFitBadge");
+      if (ev.targetFit) {
+        tfBadge.textContent = "Hedef/Risk Profiline Uygun";
+        tfBadge.className = "px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+      } else if (ev.spreadPct > 2.5) {
+        tfBadge.textContent = "Makas Geniş (-%2 Stop Zor)";
+        tfBadge.className = "px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
+      } else {
+        tfBadge.textContent = "Yön/Kaldıraç Uyumsuz";
+        tfBadge.className = "px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800";
+      }
+      document.getElementById("tpPricesOut").textContent = `${ev.tp5.toFixed(2)} – ${ev.tp10.toFixed(2)} ₺`;
+      document.getElementById("tpStockMoveOut").textContent = `${w.underlying} ${w.type === "CALL" ? "+" : "-"}%${ev.reqMove5.toFixed(1)} ile %${ev.reqMove10.toFixed(1)} oynarsa`;
+      document.getElementById("slPriceOut").textContent = `${ev.sl2.toFixed(2)} ₺ (${w.underlying}: ${ev.stockStopPrice.toLocaleString("tr-TR", { minimumFractionDigits: 2 })} ₺)`;
+      document.getElementById("slStockMoveOut").textContent = `${w.underlying} ${w.type === "CALL" ? "altına" : "üstüne"} (%${ev.slStockMove.toFixed(2)}) gelirse stop`;
+      document.getElementById("spreadOut").textContent = `%${ev.totalBreakevenPct.toFixed(2)} Başabaş`;
+      document.getElementById("spreadWarnOut").textContent = `%${ev.spreadPct.toFixed(2)} makas + ~%0.08 komisyon (kâr için bunun üstü gerekir)`;
+
+      document.getElementById("noteCodeLabel").textContent = w.code;
+      document.getElementById("warrantNoteInput").value = state.notes[w.code] || "";
+
+      document.getElementById("simCodeLabel").textContent = w.code;
+      updateSimulator();
+
+      renderPriceChart(w, ev.u);
+      renderSubChart(w, ev.u);
+    }
+
+    function renderPriceChart(w, u) {
+      const ctx = document.getElementById("priceChart").getContext("2d");
+      const fullVals = u.series.map(p => p.v);
+      const fullSma10 = calcSMA(fullVals, 10);
+
+      const sliceCount = state.timeframe === "7" ? 7 : state.timeframe === "15" ? 15 : fullVals.length;
+      const startIdx = Math.max(0, fullVals.length - sliceCount);
+      const labels = u.series.slice(startIdx).map(p => p.d);
+      const prices = fullVals.slice(startIdx);
+
+      const datasets = [
+        {
+          label: `${w.underlying} Gerçek Fiyat (₺)`,
+          data: prices,
+          borderColor: "#0f172a",
+          backgroundColor: "rgba(15, 23, 42, 0.06)",
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.25,
+          pointRadius: 2.5
+        },
+        {
+          label: `Varant Hedef Fiyatı (${w.strike} ₺)`,
+          data: labels.map(() => w.strike),
+          borderColor: "#e11d48",
+          borderWidth: 2,
+          borderDash: [6, 4],
+          pointRadius: 0
+        }
+      ];
+
+      if (state.showSma10) {
+        datasets.push({
+          label: "10 Günlük Ortalama",
+          data: fullSma10.slice(startIdx),
+          borderColor: "#d97706",
+          borderWidth: 1.75,
+          pointRadius: 0,
+          tension: 0.25
+        });
+      }
+
+      if (priceChart) priceChart.destroy();
+      priceChart = new Chart(ctx, {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend: { position: "top", labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderSubChart(w, u) {
+      const ctx = document.getElementById("subChart").getContext("2d");
+      if (subChart) subChart.destroy();
+
+      if (state.subChartMode === "payoff") {
+        document.getElementById("subChartHint").textContent = "Kaldıraç nedeniyle varantın % değişimi hisseden çok daha büyüktür";
+        const moves = [-10, -5, -2, 0, 2, 5, 10];
+        const dir = w.type === "CALL" ? 1 : -1;
+        const warrantRets = moves.map(m => Math.max(-95, m * dir * w.leverage));
+        subChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: moves.map(m => `Hisse ${m > 0 ? "+" + m : m}%`),
+            datasets: [{
+              label: `${w.code} Tahmini Tepki (%)`,
+              data: warrantRets,
+              backgroundColor: warrantRets.map(v => v >= 0 ? "rgba(16, 185, 129, 0.8)" : "rgba(244, 63, 94, 0.8)"),
+              borderRadius: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+              y: { grid: { color: "#f1f5f9" }, ticks: { font: { size: 10 }, callback: v => `${v}%` } }
+            }
+          }
+        });
+      } else {
+        document.getElementById("subChartHint").textContent = "70 üstü: Hisse çok hızlı yükselmiş • 30 altı: Çok düşmüş";
+        const fullVals = u.series.map(p => p.v);
+        const sliceCount = state.timeframe === "7" ? 7 : state.timeframe === "15" ? 15 : fullVals.length;
+        const startIdx = Math.max(0, fullVals.length - sliceCount);
+        const labels = u.series.slice(startIdx).map(p => p.d);
+        const rsi = calcRSI(fullVals, 9).slice(startIdx);
+        subChart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              { label: "RSI (9)", data: rsi, borderColor: "#7c3aed", backgroundColor: "rgba(124, 58, 237, 0.08)", borderWidth: 2, fill: true, tension: 0.25, pointRadius: 2 },
+              { label: "70", data: labels.map(() => 70), borderColor: "rgba(225, 29, 72, 0.45)", borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+              { label: "30", data: labels.map(() => 30), borderColor: "rgba(5, 150, 105, 0.45)", borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+              y: { min: 0, max: 100, grid: { color: "#f1f5f9" }, ticks: { stepSize: 20, font: { size: 10 } } }
+            }
+          }
+        });
+      }
+    }
+
+    const COMPARE_COLORS = ["#0f172a", "#2563eb", "#059669", "#d97706"];
+
+    function renderCompare() {
+      const chipsEl = document.getElementById("compareChips");
+      chipsEl.innerHTML = state.warrants.map(w => {
+        const active = state.compareCodes.includes(w.code);
+        return `
+          <button type="button" data-compare-code="${w.code}" class="px-3 py-1 rounded-full text-xs font-semibold border transition ${active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}">
+            ${w.code} (${w.type === "CALL" ? "Alım" : "Satım"})
+          </button>
+        `;
+      }).join("");
+
+      const selected = state.compareCodes.map(c => state.warrants.find(w => w.code === c)).filter(Boolean);
+      const tbody = document.getElementById("compareTableBody");
+      tbody.innerHTML = selected.map(w => {
+        const ev = evaluateWarrant(w);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-bold text-slate-900">${w.code}</td>
+            <td class="px-4 py-3">${w.type === "CALL" ? '<span class="text-emerald-700 font-semibold">Alım</span>' : '<span class="text-rose-600 font-semibold">Satım</span>'}</td>
+            <td class="px-4 py-3">${w.underlying}</td>
+            <td class="px-4 py-3">${w.price.toFixed(2)} ₺</td>
+            <td class="px-4 py-3 font-semibold">${w.leverage.toFixed(1)}x</td>
+            <td class="px-4 py-3">${w.daysLeft} gün</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-[11px] font-semibold ${ev.listBadge}">${ev.listShort} (${ev.fitScore})</span></td>
+          </tr>
+        `;
+      }).join("");
+
+      const ctx = document.getElementById("compareChart").getContext("2d");
+      if (compareChart) compareChart.destroy();
+      if (selected.length === 0) return;
+
+      const moves = [-10, -5, -2, 0, 2, 5, 10];
+      const datasets = selected.map((w, idx) => {
+        const dir = w.type === "CALL" ? 1 : -1;
+        return {
+          label: `${w.code} (${w.leverage}x)`,
+          data: moves.map(m => Math.max(-95, m * dir * w.leverage)),
+          borderColor: COMPARE_COLORS[idx % COMPARE_COLORS.length],
+          borderWidth: 2.2,
+          tension: 0.2
+        };
+      });
+
+      compareChart = new Chart(ctx, {
+        type: "line",
+        data: { labels: moves.map(m => `Hisse ${m > 0 ? "+" + m : m}%`), datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend: { position: "top", labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { font: { size: 11 }, callback: v => `${v}%` } }
+          }
+        }
+      });
+    }
+
+    function updateSimulator() {
+      const w = getSelectedWarrant();
+      const ev = evaluateWarrant(w);
+      const capital = Math.max(0, parseFloat(document.getElementById("simCapital").value) || 0);
+      const stockMove = parseFloat(document.getElementById("simStockMove").value) || 0;
+      const waitDays = parseInt(document.getElementById("simWaitDays").value, 10) || 0;
+
+      document.getElementById("simMoveLabel").textContent = `${stockMove > 0 ? "+" : ""}${stockMove}%`;
+      document.getElementById("simDaysLabel").textContent = `${waitDays} gün`;
+
+      const units = w.price > 0 ? capital / w.price : 0;
+      const dir = w.type === "CALL" ? 1 : -1;
+      const levPct = stockMove * dir * w.leverage;
+      const decayPct = -(waitDays * ev.dailyDecayPct);
+      const netPct = Math.max(-100, levPct + decayPct);
+
+      const levAmt = capital * (levPct / 100);
+      const decayAmt = capital * (decayPct / 100);
+      const finalVal = Math.max(0, capital * (1 + netPct / 100));
+
+      document.getElementById("simUnitsOut").textContent = `${Math.round(units).toLocaleString("tr-TR")} adet`;
+      document.getElementById("simLevEffectOut").textContent = `${levAmt >= 0 ? "+" : ""}${Math.round(levAmt).toLocaleString("tr-TR")} ₺`;
+      document.getElementById("simLevPctOut").textContent = `Yön etkisi: %${levPct >= 0 ? "+" : ""}${levPct.toFixed(1)}`;
+      document.getElementById("simDecayOut").textContent = `${Math.round(decayAmt).toLocaleString("tr-TR")} ₺`;
+      document.getElementById("simDecayDescOut").textContent = `${waitDays} gün bekleme erimesi`;
+
+      const netEl = document.getElementById("simNetOut");
+      netEl.textContent = `${Math.round(finalVal).toLocaleString("tr-TR")} ₺ (${netPct >= 0 ? "+" : ""}%${netPct.toFixed(1)})`;
+      netEl.className = `text-lg font-bold tabular-nums mt-1 ${netPct >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+    }
+
+    // Olay Dinleyicileri
+    document.getElementById("toggleGuideBtn").addEventListener("click", () => {
+      document.getElementById("guidePanel").classList.toggle("hidden");
+    });
+
+    document.getElementById("sectorFilter").addEventListener("change", e => {
+      state.sectorFilter = e.target.value;
+      renderWarrantList();
+    });
+
+    document.querySelectorAll(".type-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.typeFilter = btn.dataset.type;
+        document.querySelectorAll(".type-btn").forEach(b => {
+          b.className = b === btn
+            ? "type-btn px-2.5 py-1 rounded-full font-medium bg-slate-900 text-white transition"
+            : "type-btn px-2.5 py-1 rounded-full font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition";
+        });
+        renderWarrantList();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", e => {
+      state.searchQuery = e.target.value;
+      renderWarrantList();
+    });
+
+    document.getElementById("sortSelect").addEventListener("change", e => {
+      state.sortBy = e.target.value;
+      renderWarrantList();
+    });
+
+    document.getElementById("warrantListContainer").addEventListener("click", e => {
+      const watchBtn = e.target.closest("[data-watch-code]");
+      if (watchBtn) {
+        e.stopPropagation();
+        const code = watchBtn.dataset.watchCode;
+        if (state.watchlist.has(code)) state.watchlist.delete(code);
+        else state.watchlist.add(code);
+        persistState();
+        renderWarrantList();
+        renderDetail();
+        return;
+      }
+      const row = e.target.closest("[data-select-code]");
+      if (row) {
+        state.selectedCode = row.dataset.selectCode;
+        renderWarrantList();
+        renderDetail();
+      }
+    });
+
+    document.getElementById("detailWatchlistBtn").addEventListener("click", () => {
+      const code = state.selectedCode;
+      if (state.watchlist.has(code)) {
+        state.watchlist.delete(code);
+        showToast(`${code} favorilerden çıkarıldı`);
+      } else {
+        state.watchlist.add(code);
+        showToast(`${code} favorilere eklendi`);
+      }
+      persistState();
+      renderWarrantList();
+      renderDetail();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.className = b === btn
+            ? "tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white transition"
+            : "tab-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200/60 transition";
+        });
+        ["overview", "compare", "simulator"].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== state.activeTab);
+        });
+        if (state.activeTab === "compare") renderCompare();
+      });
+    });
+
+    document.querySelectorAll(".tf-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.timeframe = btn.dataset.tf;
+        document.querySelectorAll(".tf-btn").forEach(b => {
+          b.className = b === btn
+            ? "tf-btn px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition"
+            : "tf-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition";
+        });
+        const w = getSelectedWarrant();
+        renderPriceChart(w, UNDERLYINGS[w.underlying]);
+        renderSubChart(w, UNDERLYINGS[w.underlying]);
+      });
+    });
+
+    document.getElementById("toggleSma10").addEventListener("click", e => {
+      state.showSma10 = !state.showSma10;
+      e.currentTarget.className = state.showSma10
+        ? "px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 text-xs font-medium transition"
+        : "px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-medium transition";
+      const w = getSelectedWarrant();
+      renderPriceChart(w, UNDERLYINGS[w.underlying]);
+    });
+
+    document.querySelectorAll(".sub-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.subChartMode = btn.dataset.sub;
+        document.querySelectorAll(".sub-btn").forEach(b => {
+          b.className = b === btn
+            ? "sub-btn px-3 py-1 rounded-md bg-white text-slate-900 shadow-sm transition"
+            : "sub-btn px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 transition";
+        });
+        const w = getSelectedWarrant();
+        renderSubChart(w, UNDERLYINGS[w.underlying]);
+      });
+    });
+
+    document.getElementById("compareChips").addEventListener("click", e => {
+      const btn = e.target.closest("[data-compare-code]");
+      if (!btn) return;
+      const code = btn.dataset.compareCode;
+      if (state.compareCodes.includes(code)) {
+        if (state.compareCodes.length === 1) {
+          showToast("En az 1 varant seçili kalmalıdır");
+          return;
+        }
+        state.compareCodes = state.compareCodes.filter(c => c !== code);
+      } else {
+        if (state.compareCodes.length >= 4) {
+          showToast("En fazla 4 varant karşılaştırılabilir");
+          return;
+        }
+        state.compareCodes.push(code);
+      }
+      renderCompare();
+    });
+
+    ["simCapital", "simStockMove", "simWaitDays"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateSimulator);
+    });
+
+    document.getElementById("warrantNoteInput").addEventListener("input", e => {
+      state.notes[state.selectedCode] = e.target.value;
+      persistState();
+      const badge = document.getElementById("noteSavedBadge");
+      badge.classList.remove("opacity-0");
+      clearTimeout(badge._t);
+      badge._t = setTimeout(() => badge.classList.add("opacity-0"), 1500);
+    });
+
+    // Modal Kontrolleri
+    const importModal = document.getElementById("importModal");
+    function toggleModal(show) {
+      importModal.classList.toggle("hidden", !show);
+      importModal.classList.toggle("flex", show);
+    }
+    document.getElementById("openImportModalBtn").addEventListener("click", () => toggleModal(true));
+    document.getElementById("closeImportModalBtn").addEventListener("click", () => toggleModal(false));
+    document.getElementById("cancelImportBtn").addEventListener("click", () => toggleModal(false));
+
+    document.getElementById("confirmImportBtn").addEventListener("click", () => {
+      const code = (document.getElementById("impCode").value || "").trim().toUpperCase();
+      const underlying = document.getElementById("impStock").value;
+      const type = document.getElementById("impType").value;
+      const strike = parseFloat(document.getElementById("impStrike").value) || 100;
+      const leverage = parseFloat(document.getElementById("impLev").value) || 5.0;
+      const daysLeft = parseInt(document.getElementById("impDays").value, 10) || 45;
+
+      if (!code) {
+        showToast("Lütfen bir varant kodu girin");
+        return;
+      }
+
+      const newWarrant = { code, underlying, type, strike, price: 1.50, leverage, daysLeft, isCustom: true };
+      const idx = state.warrants.findIndex(x => x.code === code);
+      if (idx >= 0) state.warrants[idx] = newWarrant;
+      else state.warrants.unshift(newWarrant);
+
+      state.selectedCode = code;
+      toggleModal(false);
+      renderWarrantList();
+      renderDetail();
+      showToast(`${code} eğitim senaryosu eklendi`);
+    });
+
+    // 30 Dakikalık Sunucu Senkronizasyonu ve Geri Sayım
+    const REFRESH_INTERVAL_SEC = 1800;
+    let countdownSec = REFRESH_INTERVAL_SEC;
+
+    function getServerBaseUrl() {
+      const saved = localStorage.getItem("varantlab_server_url");
+      if (saved) return saved.replace(/\/+$/, "");
+      if (window.location.protocol.startsWith("http") && !window.location.hostname.includes("googleusercontent") && !window.location.hostname.endsWith("github.io") && !window.location.hostname.endsWith("pages.dev")) {
+        return window.location.origin;
+      }
+      return "http://localhost:8000";
+    }
+
+    function updateServerBadge(mode, labelText) {
+      const dot = document.getElementById("serverDot");
+      const btn = document.getElementById("serverConfigBtn");
+      if (!dot || !btn) return;
+      if (mode === "live") {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+        btn.textContent = labelText || "Sunucu: Canlı";
+      } else if (mode === "fallback") {
+        dot.className = "w-2 h-2 rounded-full bg-sky-500";
+        btn.textContent = labelText || "Sunucu: Bağlı (Önbellek)";
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-amber-500";
+        btn.textContent = labelText || "Sunucu: Yerel";
+      }
+    }
+
+    async function syncFromServer(force = false, silent = false) {
+      const baseUrl = getServerBaseUrl();
+      const endpoint = `${baseUrl}/api/market-data${force ? "?force=1" : ""}`;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch(endpoint, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (data && data.ok && data.underlyings) {
+          Object.keys(data.underlyings).forEach(k => {
+            if (data.underlyings[k] && Array.isArray(data.underlyings[k].series) && data.underlyings[k].series.length) {
+              UNDERLYINGS[k] = data.underlyings[k];
+            }
+          });
+          if (Array.isArray(data.warrants) && data.warrants.length) {
+            const customWarrants = state.warrants.filter(w => w.isCustom);
+            const serverCodes = new Set(data.warrants.map(w => w.code));
+            const keptCustom = customWarrants.filter(w => !serverCodes.has(w.code));
+            state.warrants = [...data.warrants, ...keptCustom];
+            if (!state.warrants.some(w => w.code === state.selectedCode) && state.warrants.length) {
+              state.selectedCode = state.warrants[0].code;
+            }
+          } else if (data.underlyings) {
+            state.warrants = state.warrants.map(w => {
+              const uNew = data.underlyings[w.underlying];
+              const uOld = UNDERLYINGS[w.underlying];
+              if (!uNew || !uOld || !uOld.price) return w;
+              const uPct = (uNew.price - uOld.price) / uOld.price;
+              const dir = w.type === "PUT" ? -1 : 1;
+              const estPrice = Math.max(0.01, Number((w.price * (1 + dir * w.leverage * uPct)).toFixed(2)));
+              const spread = Math.max(0.01, Number((w.price - (w.bid || w.price - 0.01)).toFixed(2)));
+              return { ...w, price: estPrice, bid: Math.max(0.01, Number((estPrice - spread).toFixed(2))) };
+            });
+          }
+          if (typeof data.nextRefreshIn === "number" && !force) {
+            countdownSec = Math.max(10, Math.min(REFRESH_INTERVAL_SEC, data.nextRefreshIn));
+          } else {
+            countdownSec = REFRESH_INTERVAL_SEC;
+          }
+          updateServerBadge(data.source === "live" ? "live" : "fallback");
+          renderWarrantList();
+          renderDetail();
+          if (!silent) {
+            showToast(data.source === "live"
+              ? `Canlı BIST 30 verileri sunucudan güncellendi (${data.liveCount} varlık)`
+              : "Sunucuya bağlandı (önbellek verisi kullanılıyor)");
+          }
+          return true;
+        }
+      } catch (err) {
+        updateServerBadge("local");
+        if (!silent) {
+          showToast("Yerel sunucu bulunamadı — gömülü BIST 30 verisi aktif");
+        }
+      }
+      return false;
+    }
+
+    function formatCountdown(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide) window.lucide.createIcons();
+      const impStock = document.getElementById("impStock");
+      impStock.innerHTML = Object.keys(UNDERLYINGS).map(k => `<option value="${k}">${k} — ${UNDERLYINGS[k].name}</option>`).join("");
+      renderWarrantList();
+      renderDetail();
+
+      const countdownEl = document.getElementById("refreshCountdown");
+      const refreshBtn = document.getElementById("manualRefreshBtn");
+      const serverConfigBtn = document.getElementById("serverConfigBtn");
+
+      if (refreshBtn) {
+        refreshBtn.addEventListener("click", () => {
+          countdownSec = REFRESH_INTERVAL_SEC;
+          if (countdownEl) countdownEl.textContent = formatCountdown(countdownSec);
+          syncFromServer(true, false);
+        });
+      }
+
+      const serverModal = document.getElementById("serverModal");
+      const serverUrlInput = document.getElementById("serverUrlInput");
+      const closeServerModalBtn = document.getElementById("closeServerModalBtn");
+      const saveServerBtn = document.getElementById("saveServerBtn");
+      const resetServerBtn = document.getElementById("resetServerBtn");
+
+      function toggleServerModal(show) {
+        if (!serverModal) return;
+        if (show) {
+          if (serverUrlInput) serverUrlInput.value = getServerBaseUrl();
+          serverModal.classList.remove("hidden");
+          serverModal.classList.add("flex");
+        } else {
+          serverModal.classList.add("hidden");
+          serverModal.classList.remove("flex");
+        }
+      }
+
+      if (serverConfigBtn) serverConfigBtn.addEventListener("click", () => toggleServerModal(true));
+      if (closeServerModalBtn) closeServerModalBtn.addEventListener("click", () => toggleServerModal(false));
+      if (saveServerBtn) {
+        saveServerBtn.addEventListener("click", () => {
+          const trimmed = (serverUrlInput ? serverUrlInput.value : "").trim().replace(/\/+$/, "");
+          if (trimmed) localStorage.setItem("varantlab_server_url", trimmed);
+          toggleServerModal(false);
+          syncFromServer(true, false);
+        });
+      }
+      if (resetServerBtn) {
+        resetServerBtn.addEventListener("click", () => {
+          localStorage.removeItem("varantlab_server_url");
+          toggleServerModal(false);
+          syncFromServer(false, false);
+        });
+      }
+
+      setInterval(() => {
+        countdownSec -= 1;
+        if (countdownSec <= 0) {
+          countdownSec = REFRESH_INTERVAL_SEC;
+          syncFromServer(true, true);
+        }
+        if (countdownEl) countdownEl.textContent = formatCountdown(countdownSec);
+      }, 1000);
+
+      // İlk açılışta sessizce sunucuyu yokla
+      syncFromServer(false, true);
+    });
+  </script>
+</body>
+</html>
