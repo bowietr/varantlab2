@@ -1603,9 +1603,17 @@
     const REFRESH_INTERVAL_SEC = 1800;
     let countdownSec = REFRESH_INTERVAL_SEC;
 
+    function normalizeServerUrl(raw) {
+      let s = (raw || "").trim();
+      if (!s) return "";
+      if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+      s = s.replace(/\/(api\/market-data|api\/health)\/?$/i, "").replace(/\/+$/, "");
+      return s;
+    }
+
     function getServerBaseUrl() {
       const saved = localStorage.getItem("varantlab_server_url");
-      if (saved) return saved.replace(/\/+$/, "");
+      if (saved) return normalizeServerUrl(saved);
       if (window.location.protocol.startsWith("http") && !window.location.hostname.includes("googleusercontent") && !window.location.hostname.endsWith("github.io") && !window.location.hostname.endsWith("pages.dev")) {
         return window.location.origin;
       }
@@ -1631,9 +1639,10 @@
     async function syncFromServer(force = false, silent = false) {
       const baseUrl = getServerBaseUrl();
       const endpoint = `${baseUrl}/api/market-data${force ? "?force=1" : ""}`;
+      if (!silent) updateServerBadge("fallback", "Bağlanıyor...");
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
+        const timer = setTimeout(() => controller.abort(), 20000);
         const res = await fetch(endpoint, { signal: controller.signal });
         clearTimeout(timer);
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -1682,7 +1691,8 @@
       } catch (err) {
         updateServerBadge("local");
         if (!silent) {
-          showToast("Yerel sunucu bulunamadı — gömülü BIST 30 verisi aktif");
+          const reason = err && err.name === "AbortError" ? "Zaman aşımı (20sn)" : (err && err.message ? err.message : "Ağ/CORS hatası");
+          showToast(`Sunucuya bağlanılamadı (${reason}) — gömülü veri aktif`);
         }
       }
       return false;
@@ -1735,7 +1745,7 @@
       if (closeServerModalBtn) closeServerModalBtn.addEventListener("click", () => toggleServerModal(false));
       if (saveServerBtn) {
         saveServerBtn.addEventListener("click", () => {
-          const trimmed = (serverUrlInput ? serverUrlInput.value : "").trim().replace(/\/+$/, "");
+          const trimmed = normalizeServerUrl(serverUrlInput ? serverUrlInput.value : "");
           if (trimmed) localStorage.setItem("varantlab_server_url", trimmed);
           toggleServerModal(false);
           syncFromServer(true, false);
